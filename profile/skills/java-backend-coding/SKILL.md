@@ -1,5 +1,5 @@
 ---
-name: java-backend-code
+name: java-backend-coding
 description: 编写、修改、重构和测试 Java 后端代码。当用户要求实现或调整 Spring Boot、MyBatis、Jackson、Lombok 等 Java 后端技术栈的相关代码、测试、配置、接口契约、Mapper、DTO/DAO、异常处理、日志或兼容性修复时，使用该 Skill。纯分析、日志排查、代码审查或设计讨论时不使用，除非用户要求修改代码或测试。
 ---
 
@@ -9,7 +9,7 @@ description: 编写、修改、重构和测试 Java 后端代码。当用户要�
 
 | trigger | read | purpose | skip_when |
 | --- | --- | --- | --- |
-| 新建 Java 类、跨层改动、重构较大方法、补单测，或拿不准命名、结构、异常处理、兼容入口、集合操作、注释作者、测试风格等 Java 规范 | [references/java-backend-code-guide.md](references/java-backend-code-guide.md) | 确认详细 Java 规范、常见代码形态、单测风格和评审清单 | 只做局部一两行修复，且当前文件已有清晰模式 |
+| 新建 Java 类、跨层改动、重构较大方法、补单测，或拿不准命名、结构、异常处理、兼容入口、集合操作、注释作者、测试风格等 Java 规范 | [references/java-backend-coding-guide.md](references/java-backend-coding-guide.md) | 确认详细 Java 规范、常见代码形态、单测风格和评审清单 | 只做局部一两行修复，且当前文件已有清晰模式 |
 
 # 2. 工作流程
 

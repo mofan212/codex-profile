@@ -71,7 +71,7 @@ flowchart TD
     end
 
     subgraph java_coding ["Java 编码"]
-        javaBackendCode["java-backend-code"]
+        javaBackendCoding["java-backend-coding"]
         javaNaming["java-naming"]
     end
 
@@ -79,14 +79,14 @@ flowchart TD
     feat -->|需求整理| toSpec
     feat -->|Ticket 拆分| toTickets
     feat -->|AI 检索归档与路由维护| maintainAiContextDocs
-    javaBackendCode -->|命名协作| javaNaming
+    javaBackendCoding -->|命名协作| javaNaming
 
     style feat fill:#4f46e5,color:#fff,stroke:#3730a3
     style grillWithDocs fill:#0ea5e9,color:#fff,stroke:#0284c7
     style toSpec fill:#0ea5e9,color:#fff,stroke:#0284c7
     style toTickets fill:#0ea5e9,color:#fff,stroke:#0284c7
     style maintainAiContextDocs fill:#10b981,color:#fff,stroke:#059669
-    style javaBackendCode fill:#f59e0b,color:#fff,stroke:#d97706
+    style javaBackendCoding fill:#f59e0b,color:#fff,stroke:#d97706
     style javaNaming fill:#f59e0b,color:#fff,stroke:#d97706
 ```
 
@@ -198,7 +198,7 @@ flowchart LR
 | 名称 | 一句话用途 |
 | --- | --- |
 | `java-naming` | 设计和评审 Java 后端命名 |
-| `java-backend-code` | 指导 Java 后端代码修改、测试和验证反馈 |
+| `java-backend-coding` | 指导 Java 后端代码修改、测试和验证反馈 |
 
 ## 通用技能
 

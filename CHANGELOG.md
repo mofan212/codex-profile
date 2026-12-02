@@ -8,6 +8,10 @@
 
 日期节点按倒序排列。当天日期节点已存在时，将新变更追加到该节点的列表末尾；当天日期节点不存在时，在本节开头新增日期节点。
 
+> 2026-12-02
+
+- `java-backend-code` 更名为 `java-backend-coding`
+
 > 2026-09-17
 
 - `~/.dsh/AGENTS.md` 的规则来源由 `profile/codex-global-rules.md` 改为新增的 `profile/dsh-global-rules.md`，Codex 与 DSH 全局规则可以分别维护；安装条件和目标路径不变，仍是用户主目录下已存在 `.dsh` 目录时安装
