@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from itertools import product
 from pathlib import Path
 from unittest.mock import patch
 
@@ -17,11 +18,12 @@ class CodexInstallConfirmationTest(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
+        self.root = Path(temporary.name).resolve()
         self.home = self.root / "user"
         self.home.mkdir()
         self.codex_home = self.root / "custom-codex"
         self.agents_home = self.root / "custom-agents"
+        self.gemini_home = self.home / ".gemini"
         self.dsh_home = self.home / ".dsh"
         self.workbuddy_home = self.home / ".workbuddy"
         environment = patch.dict(os.environ, {
@@ -51,6 +53,10 @@ class CodexInstallConfirmationTest(unittest.TestCase):
         }
 
     def prepare_optional_targets(self):
+        self.codex_home.mkdir()
+        (self.codex_home / "AGENTS.md").write_text("原有 Codex 规则", encoding="utf-8")
+        self.gemini_home.mkdir()
+        (self.gemini_home / "GEMINI.md").write_text("原有 Gemini 规则", encoding="utf-8")
         self.dsh_home.mkdir()
         (self.dsh_home / "AGENTS.md").write_text("原有规则", encoding="utf-8")
         stale_skill = self.workbuddy_home / "skills" / "removed-skill"
@@ -62,6 +68,8 @@ class CodexInstallConfirmationTest(unittest.TestCase):
 
     def test_dry_run_names_global_rules_source_and_install_target(self):
         with tempfile.TemporaryDirectory() as codex_home, tempfile.TemporaryDirectory() as agents_home:
+            codex_home = str(Path(codex_home).resolve())
+            agents_home = str(Path(agents_home).resolve())
             result = subprocess.run(
                 [
                     sys.executable,
@@ -78,7 +86,7 @@ class CodexInstallConfirmationTest(unittest.TestCase):
                 encoding="utf-8",
             )
 
-        self.assertIn("codex-global-rules.md", result.stdout)
+        self.assertIn("global-rules.md", result.stdout)
         self.assertIn(str(Path(codex_home) / "AGENTS.md"), result.stdout)
         self.assertNotIn("AGENTS.md 会写入", result.stdout)
 
@@ -91,14 +99,18 @@ class CodexInstallConfirmationTest(unittest.TestCase):
             encoding="utf-8",
         )
 
-        self.assertIn("profile/codex-global-rules.md", result.stdout)
+        self.assertIn("profile/global-rules.md", result.stdout)
         self.assertIn("profile/dsh-global-rules.md", result.stdout)
         self.assertIn("~/.codex/AGENTS.md", result.stdout)
+        self.assertIn("~/.gemini/GEMINI.md", result.stdout)
+        self.assertIn("must already exist", result.stdout)
         self.assertIn("~/.dsh/AGENTS.md", result.stdout)
         self.assertIn("~/.workbuddy/skills", result.stdout)
 
     def test_real_install_requires_confirmation_before_writing(self):
         with tempfile.TemporaryDirectory() as codex_home, tempfile.TemporaryDirectory() as agents_home:
+            codex_home = str(Path(codex_home).resolve())
+            agents_home = str(Path(agents_home).resolve())
             result = subprocess.run(
                 [
                     sys.executable,
@@ -120,6 +132,8 @@ class CodexInstallConfirmationTest(unittest.TestCase):
 
     def test_yes_flag_allows_non_interactive_install(self):
         with tempfile.TemporaryDirectory() as codex_home, tempfile.TemporaryDirectory() as agents_home:
+            codex_home = str(Path(codex_home).resolve())
+            agents_home = str(Path(agents_home).resolve())
             result = subprocess.run(
                 [
                     sys.executable,
@@ -139,7 +153,7 @@ class CodexInstallConfirmationTest(unittest.TestCase):
             self.assertTrue((Path(codex_home) / "AGENTS.md").is_file())
             self.assertTrue((Path(agents_home) / "skills").is_dir())
             self.assertIn(
-                f"profile/codex-global-rules.md -> {Path(codex_home) / 'AGENTS.md'}",
+                f"profile/global-rules.md -> {Path(codex_home) / 'AGENTS.md'}",
                 result.stdout,
             )
             self.assertFalse(self.dsh_home.exists())
@@ -157,11 +171,75 @@ class CodexInstallConfirmationTest(unittest.TestCase):
             (self.dsh_home / "AGENTS.md").read_bytes(),
             (profile / "dsh-global-rules.md").read_bytes(),
         )
-        self.assertEqual(
-            (self.codex_home / "AGENTS.md").read_bytes(),
-            (profile / "codex-global-rules.md").read_bytes(),
-        )
+        self.assertFalse(self.codex_home.exists())
+        self.assertFalse(self.gemini_home.exists())
         self.assertFalse(self.workbuddy_home.exists())
+
+    def test_default_rule_directories_are_detected_independently(self):
+        profile = REPO_ROOT / "profile"
+        for flags in product((False, True), repeat=3):
+            with self.subTest(existing=flags):
+                case_home = self.home / "".join(str(int(flag)) for flag in flags)
+                case_home.mkdir()
+                targets = (
+                    (case_home / ".codex", "AGENTS.md", "global-rules.md"),
+                    (case_home / ".gemini", "GEMINI.md", "global-rules.md"),
+                    (case_home / ".dsh", "AGENTS.md", "dsh-global-rules.md"),
+                )
+                for (directory, filename, _), exists in zip(targets, flags):
+                    if exists:
+                        directory.mkdir()
+                        (directory / filename).write_text("原有规则", encoding="utf-8")
+                        (directory / "unrelated.txt").write_text("保留", encoding="utf-8")
+                with patch.dict(os.environ, {"HOME": str(case_home), "USERPROFILE": str(case_home)}):
+                    result = subprocess.run(
+                        [sys.executable, str(INSTALL_PATH), "--yes"],
+                        capture_output=True, text=True, encoding="utf-8",
+                    )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                for (directory, filename, source), exists in zip(targets, flags):
+                    if exists:
+                        self.assertEqual((directory / filename).read_bytes(), (profile / source).read_bytes())
+                        self.assertEqual((directory / "unrelated.txt").read_text(encoding="utf-8"), "保留")
+                    else:
+                        self.assertFalse(directory.exists())
+                        self.assertIn(f"skip optional directory {directory}", result.stdout)
+                self.assertTrue((case_home / ".agents" / "skills").is_dir())
+                self.assertFalse((case_home / ".gemini" / "config" / "skills").exists())
+
+    def test_custom_codex_home_must_exist_and_does_not_redirect_gemini(self):
+        default_codex = self.home / ".codex"
+        default_codex.mkdir()
+        (default_codex / "AGENTS.md").write_text("保留默认规则", encoding="utf-8")
+        self.gemini_home.mkdir()
+        (self.gemini_home / "AGENTS.md").write_text("保留其他入口", encoding="utf-8")
+
+        result = self.run_install("--yes")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.codex_home.exists())
+        self.assertEqual((default_codex / "AGENTS.md").read_text(encoding="utf-8"), "保留默认规则")
+        self.assertEqual((self.gemini_home / "AGENTS.md").read_text(encoding="utf-8"), "保留其他入口")
+        source = (REPO_ROOT / "profile" / "global-rules.md").read_bytes()
+        self.assertEqual((self.gemini_home / "GEMINI.md").read_bytes(), source)
+
+        self.codex_home.mkdir()
+        result = self.run_install("--yes")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.codex_home / "AGENTS.md").read_bytes(), source)
+        self.assertEqual((self.gemini_home / "GEMINI.md").read_bytes(), source)
+        self.assertEqual((default_codex / "AGENTS.md").read_text(encoding="utf-8"), "保留默认规则")
+
+    def test_dry_run_skips_missing_rule_directories_without_writing(self):
+        before = self.snapshot()
+
+        result = self.run_install("--dry-run")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for directory in (self.codex_home, self.gemini_home, self.dsh_home):
+            self.assertIn(f"skip optional directory {directory}", result.stdout)
+        self.assertEqual(self.snapshot(), before)
 
     def test_creates_skills_when_only_workbuddy_directory_exists(self):
         self.workbuddy_home.mkdir()
@@ -180,13 +258,13 @@ class CodexInstallConfirmationTest(unittest.TestCase):
         self.assertFalse(self.dsh_home.exists())
 
     def test_skips_optional_paths_that_are_files(self):
-        for path in (self.dsh_home, self.workbuddy_home):
+        for path in (self.codex_home, self.gemini_home, self.dsh_home, self.workbuddy_home):
             path.write_text("保留", encoding="utf-8")
 
         result = self.run_install("--yes")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        for path in (self.dsh_home, self.workbuddy_home):
+        for path in (self.codex_home, self.gemini_home, self.dsh_home, self.workbuddy_home):
             self.assertEqual(path.read_text(encoding="utf-8"), "保留")
 
     def test_each_skills_destination_replaces_and_cleans_independently(self):
@@ -231,6 +309,8 @@ class CodexInstallConfirmationTest(unittest.TestCase):
         result = self.run_install("--dry-run")
 
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(str(self.codex_home / "AGENTS.md"), result.stdout)
+        self.assertIn(str(self.gemini_home / "GEMINI.md"), result.stdout)
         self.assertIn(str(self.dsh_home / "AGENTS.md"), result.stdout)
         self.assertIn(str(self.workbuddy_home / "skills"), result.stdout)
         self.assertIn(f"remove removed skill {self.workbuddy_home / 'skills' / 'removed-skill'}", result.stdout)
@@ -244,6 +324,8 @@ class CodexInstallConfirmationTest(unittest.TestCase):
         result = self.run_install(input_text="no\n")
 
         self.assertNotEqual(result.returncode, 0)
+        self.assertIn(str(self.codex_home / "AGENTS.md"), result.stdout)
+        self.assertIn(str(self.gemini_home / "GEMINI.md"), result.stdout)
         self.assertIn(str(self.dsh_home / "AGENTS.md"), result.stdout)
         self.assertIn(str(self.workbuddy_home / "skills"), result.stdout)
         self.assertEqual(self.snapshot(), before)

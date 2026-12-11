@@ -8,6 +8,12 @@
 
 日期节点按倒序排列。当天日期节点已存在时，将新变更追加到该节点的列表末尾；当天日期节点不存在时，在本节开头新增日期节点。
 
+> 2026-12-11
+
+- 通用全局规则源码由 `profile/codex-global-rules.md` 更名为 `profile/global-rules.md`，供 Codex 与 Antigravity CLI 共用
+- 安装脚本在用户主目录已存在 `.gemini` 时追加覆盖 `~/.gemini/GEMINI.md`，Skill 继续复用 `~/.agents/skills/`
+- Codex 全局规则改为仅在目标目录已存在时同步，`--codex-home` 指定的目录同样适用。`.codex`、`.gemini`、`.dsh` 不存在时均跳过，不再自动创建 Codex 目录
+
 > 2026-12-02
 
 - `java-backend-code` 更名为 `java-backend-coding`

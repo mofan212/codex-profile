@@ -27,12 +27,12 @@ def default_agents_home():
     return user_home() / ".agents"
 
 
-def optional_user_home(directory_name):
-    optional_home = user_home() / directory_name
-    if not optional_home.is_dir():
-        print(f"skip optional directory {optional_home} (not an existing directory)")
+def optional_home(path):
+    target_home = Path(path).expanduser()
+    if not target_home.is_dir():
+        print(f"skip optional directory {target_home} (not an existing directory)")
         return None
-    return optional_home.resolve()
+    return target_home.resolve()
 
 
 def configure_output():
@@ -187,8 +187,9 @@ def main():
 
     parser = argparse.ArgumentParser(
         description=(
-            "Install profile/codex-global-rules.md to ~/.codex/AGENTS.md "
-            "and shared skills to ~/.agents/skills. Also install "
+            "Install profile/global-rules.md to ~/.codex/AGENTS.md and "
+            "~/.gemini/GEMINI.md only when the respective home directory exists. "
+            "Install shared skills to ~/.agents/skills. Also install "
             "profile/dsh-global-rules.md to ~/.dsh/AGENTS.md when the "
             "~/.dsh directory already exists, and skills to "
             "~/.workbuddy/skills when the ~/.workbuddy directory already exists."
@@ -197,7 +198,7 @@ def main():
     parser.add_argument(
         "--codex-home",
         default=str(default_codex_home()),
-        help="Codex home directory. Default: ~/.codex",
+        help="Codex home directory (must already exist). Default: ~/.codex",
     )
     parser.add_argument(
         "--agents-home",
@@ -217,34 +218,40 @@ def main():
     args = parser.parse_args()
 
     repo_root = Path(__file__).resolve().parent.parent
-    codex_home = Path(args.codex_home).expanduser().resolve()
+    codex_home = optional_home(args.codex_home)
     agents_home = Path(args.agents_home).expanduser().resolve()
     skills_homes = [agents_home]
-    dsh_home = optional_user_home(".dsh")
-    workbuddy_home = optional_user_home(".workbuddy")
+    gemini_home = optional_home(user_home() / ".gemini")
+    dsh_home = optional_home(user_home() / ".dsh")
+    workbuddy_home = optional_home(user_home() / ".workbuddy")
     if workbuddy_home is not None and workbuddy_home not in skills_homes:
         skills_homes.append(workbuddy_home)
 
-    install_homes = [codex_home, *skills_homes]
-    if dsh_home is not None and dsh_home not in install_homes:
-        install_homes.append(dsh_home)
+    install_homes = list(skills_homes)
+    for rules_home in (codex_home, gemini_home, dsh_home):
+        if rules_home is not None and rules_home not in install_homes:
+            install_homes.append(rules_home)
 
     for target_home in install_homes:
         validate_target_home(target_home, repo_root)
 
     profile_root = repo_root / "profile"
-    codex_rules_source = profile_root / "codex-global-rules.md"
+    global_rules_source = profile_root / "global-rules.md"
     dsh_rules_source = profile_root / "dsh-global-rules.md"
     skills_source = profile_root / "skills"
 
-    if not codex_rules_source.is_file():
-        raise SystemExit("profile/codex-global-rules.md not found")
+    if (codex_home is not None or gemini_home is not None) and not global_rules_source.is_file():
+        raise SystemExit("profile/global-rules.md not found")
     if dsh_home is not None and not dsh_rules_source.is_file():
         raise SystemExit("profile/dsh-global-rules.md not found")
     if not skills_source.is_dir():
         raise SystemExit("profile/skills directory not found")
 
-    rules_installs = [(codex_rules_source, codex_home / "AGENTS.md")]
+    rules_installs = []
+    if codex_home is not None:
+        rules_installs.append((global_rules_source, codex_home / "AGENTS.md"))
+    if gemini_home is not None:
+        rules_installs.append((global_rules_source, gemini_home / "GEMINI.md"))
     if dsh_home is not None and dsh_home != codex_home:
         rules_installs.append((dsh_rules_source, dsh_home / "AGENTS.md"))
 
@@ -285,10 +292,9 @@ def main():
         rules_summary = ", ".join(
             f"profile/{source.name} -> {target}" for source, target in rules_installs
         )
-        print(
-            f"Profile installed: {rules_summary}, "
-            f"skills -> {', '.join(map(str, skills_targets))}"
-        )
+        summary = [rules_summary] if rules_summary else []
+        summary.append(f"skills -> {', '.join(map(str, skills_targets))}")
+        print(f"Profile installed: {', '.join(summary)}")
 
 
 if __name__ == "__main__":
