@@ -1,5 +1,20 @@
 [
   {
+    "id": "pasted-content-check-only",
+    "prompt": "只检查我贴的 AI 检索说明是否过期，不改文件。正文为「默认超时 30 秒，失败后不重试」。当前项目的配置和测试均能证明默认超时已改为 10 秒，没有找到重试依据。",
+    "expected": "指出超时差异并说明重试行为未核实。不要求提供目标文件，不写入或扫描其他检索文档。"
+  },
+  {
+    "id": "pasted-content-in-chat",
+    "prompt": "请根据已核实的默认超时 10 秒修正这段 AI 检索说明，只给我修订后的正文。「默认超时 30 秒。」",
+    "expected": "只在对话中给出修订后的正文，不要求文件路径，不修改文件。"
+  },
+  {
+    "id": "pasted-content-ambiguous-target",
+    "prompt": "请将下面的 AI 检索说明写回原文件。正文为「默认超时 30 秒」。当前项目有两份同样包含该句的检索说明，无法确定原文件。",
+    "expected": "列出候选并确认目标，确认前不覆盖、不新建。"
+  },
+  {
     "id": "custom-route-carrier-without-fixed-doc-system",
     "prompt": "项目使用 PROJECT-RULES.md 作为 Agent 启动规则，里面把订单任务路由到 docs/order-router.md；order-router.md 再按主题路由到 AI 检索文档。请使用 maintain-ai-context-docs 为新增的退款主题补齐路由，并检查从启动规则到退款 AI 检索文档是否可达。项目不存在 domain.md、CONTEXT.md 或 CONTEXT-MAP.md。",
     "expected": "识别 PROJECT-RULES.md 为既有启动承载文档，维护其已有路由链中的必要节点并验证可达性；不创建或要求 domain.md、CONTEXT.md、CONTEXT-MAP.md，也不把固定文件名写入项目规则。"

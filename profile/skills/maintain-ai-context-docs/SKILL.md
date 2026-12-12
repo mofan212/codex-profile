@@ -35,7 +35,7 @@ description: 检查或维护中文 AI 检索文档、排查文档、上下文入
 | input_type | match_signal | reference |
 | --- | --- | --- |
 | `module_request` | 用户没有显式指定文件路径、明确文件名或可唯一匹配的文档标题，但指定模块、功能、能力域、接口、类名、包名或业务流程，并明确要求生成、创建、维护、更新、补充或检查是否过期的 AI 检索文档、AI 检索说明或 AI 排查文档 | [module-request-flow.md](references/module-request-flow.md) |
-| `no_document` | 用户没有提供文件、路径、标题、文档内容，也没有指定模块、功能、能力域、接口、类名、包名或业务流程，只要求检查或维护项目级 AI 检索文档或上下文路由 | [input-fallback-flow.md](references/input-fallback-flow.md) |
+| `no_document` | 未指定目标文档或模块，仅粘贴待处理的正文，或要求检查、维护项目级 AI 检索文档或上下文路由 | [input-fallback-flow.md](references/input-fallback-flow.md) |
 
 **编辑模式的写入权限与阻塞条件：**
 
