@@ -95,7 +95,7 @@ flowchart TD
 
 `maintain-ai-context-docs` 负责生产和维护 AI 上下文入口、检索入口、检索说明，以及项目既有启动承载文档中的必要上下文路由。普通任务直接遵循项目已有规则和入口渐进加载上下文，不再依赖独立的上下文消费 Skill。
 
-具体用哪些编码 Skill 由项目技术栈决定。
+具体用哪些编码 Skill 由项目技术栈决定。Java 后端开发中，`java-backend-coding` 在明确的命名任务或需要判断职责、命名语义时配合 `java-naming`，常规命名直接沿用项目约定。
 
 # Skill 列表
 

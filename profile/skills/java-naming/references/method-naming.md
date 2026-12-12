@@ -85,6 +85,23 @@ getOrDefault
 - `delete` 或 `remove`：删除或移除
 - `clear` 或 `reset`：清空或恢复初始状态
 
+## 5.1 查询方法
+
+优先沿用项目和框架约定。缺少稳定范式时，按返回结果和未命中行为选择动词，不为匹配名称改变返回类型、空值或异常契约。
+
+| 动词 | 适用语义 | 示例 |
+| --- | --- | --- |
+| `get` | 读取属性或单个对象，缺失时遵循既有约定 | `getOrderStatus()` |
+| `find` | 查找单个对象，允许未命中，按契约返回 `Optional.empty()` 或 `null` | `findOrderById(id)` |
+| `require` | 必须找到单个对象，未命中时抛出异常 | `requireOrderById(id)` |
+| `list` | 返回匹配记录的集合，允许为空集合 | `listOrdersByUserId(userId)` |
+| `page` | 返回分页结果 | `pageOrders(criteria, pageRequest)` |
+| `count` | 返回匹配记录数 | `countOrdersByStatus(status)` |
+| `exists` | 判断是否存在匹配记录 | `existsByOrderNo(orderNo)` |
+| `query` | 按复合条件查询，其他动词难以准确概括结果 | `queryOrderSummary(criteria)` |
+
+条件复杂但结果明确时，仍优先使用 `list`、`page`、`count` 或 `exists` 等具体动词。
+
 # 6. 成对动词
 
 同一语义域中尽量使用稳定的成对动词，不要混用相近但不成对的词：
@@ -121,6 +138,6 @@ push/pull
 
 - 方法名是否以准确动词开头
 - 方法名和参数是否共同组成清晰语义
-- 布尔方法是否使用 `is`、`can`、`has`、`should`、`needs` 等判断前缀
+- 布尔方法是否使用 `is`、`can`、`has`、`should`、`needs` 等判断前缀，存在性查询是否使用 `exists`
 - 数据操作动词是否准确表达来源、边界和副作用
 - 同一语义域中的成对动词是否稳定一致
