@@ -1,73 +1,80 @@
 ---
 name: feat
-description: 管理 feat 需求工作流，从需求草稿、澄清、Spec、Ticket 拆分到实现前检查、Review 门禁、AI 检索归档和需求文档收敛。
+description: 当用户显式调用 $feat 讨论方案、新建需求或从已有工作流产物续跑时，使用该 Skill。编排澄清、Spec、Ticket 拆分与实现、Review、AI 检索归档和需求文档收敛。
 disable-model-invocation: true
 ---
 
-# 1. 定位
+# 1. 入口
 
-本 Skill 是 AI Coding 主控工作流，不替代专用 Skill。收到新需求时创建草稿；收到既有工作流产物时识别阶段并续跑，同时执行门禁、决定需要配合使用的专用 Skill。
+仅通过 `$feat` 手动启动。按本轮意图从上到下匹配，采用首个命中的入口。
 
-如果进入某个阶段时存在更专用的 Skill，主动声明并使用它；用户不需要再次点名底层 Skill。
-
-# 2. 入口路由
-
-只使用下表判定新建、续跑或补充上下文，按从上到下匹配。入口判定必须先于阶段状态机和 reference 读取。
-
-| entry | condition | action | stop_when | forbidden |
-| --- | --- | --- | --- | --- |
-| `new_feat` | 用户描述新需求，且没有指定现成需求文档 | 进入 `draft_requirement`，读取 [references/draft-protocol.md](references/draft-protocol.md) 执行建档协议 | 需求草稿已创建；或无法确认文档目录、需求序号等建档必要信息 | 直接进入代码实现、需求澄清、Spec、Ticket 拆分 |
-| `resume_feat` | 用户提供既有 `feat` 工作流产物目录、需求文档、Ticket 或 `.feat-tmp/` 产物，或要求继续这些产物 | 先定位并读取现有产物，按需求文档完整度、澄清结论、DoR / DoD、Ticket 列表、实现记录、Review 结果和归档状态判断当前阶段 | 无法确认任何可续跑产物位置 | 重新创建需求文档；猜测需求文档位置；跳过状态检测直接实现 |
-| `missing_context` | 用户既没有描述新需求，也没有提供可续跑产物 | 🔴 CHECKPOINT：只问用户要新建什么需求，或既有需求文档、Ticket、`.feat-tmp/` 位于何处 | 用户提供新需求描述或可续跑产物位置前 | 猜测需求内容或产物位置；自动创建需求草稿 |
-
-# 3. 前置检查
-
-开始推进前按当前阶段检查必要条件。只检查当前阶段和下一步动作必需的 Skill；任一必需项不满足时中断该阶段，不要阻塞其他可独立完成的早期阶段。
-
-判断 `mattpocock/skills` 工作流基础时，只看当前阶段需要的证据，不把固定目录、固定文件名或 `## Agent skills` 固定标题作为唯一通过条件。
-
-| evidence | pass_when | fail_when |
+| entry | condition | action |
 | --- | --- | --- |
-| Ticket tracker | 能确认 GitHub Issues、本地 `tickets.md`、用户提供的 Ticket 管理入口或等价承载位置 | 当前阶段需要拆分或续跑 Ticket，但完全无法确认 Ticket 承载位置 |
-| Triage labels | 能确认标签词表、状态词表、优先级约定，或用户提供等价说明 | 当前阶段需要拆分或管理 Ticket，但没有任何分类、状态或优先级约定 |
-| Domain docs | 能确认项目文档入口、领域上下文、`CONTEXT.md`、ADR 或等价资料入口 | 当前阶段需要澄清、拆分或实现前校验，但没有任何领域文档入口 |
+| `read_only` | 只讨论、分析、检查进度或给出方案，包括要求先讨论、等确认再执行 | 按需只读核对资料，在对话中回答即止。即使描述了新需求或指定已有产物，也不写文件、不发布、不推进门禁。后续明确要求执行时重新判断入口 |
+| `resume_feat` | 以既有需求文档、工作流目录、Ticket 或 `.feat-tmp/` 产物为续跑对象 | 先定位来源需求和对应 Ticket 集合。用户补充的描述作为变更核对，不另建草稿。仅指定新需求的存放目录不算续跑 |
+| `new_feat` | 描述新需求，未要求续跑既有产物 | 进入 `draft_requirement`，不检查后续依赖 |
+| `missing_context` | 无法确认任务或来源 | 🔴 CHECKPOINT：只问缺失的需求描述或可续跑的产物位置，明确后重新匹配 |
 
-通过条件：当前阶段需要的证据已确认，且缺失项不会阻塞当前动作。阻塞条件：当前阶段必须依赖某项证据，但该证据完全缺失且用户未提供替代产物。
+沿用已有授权，只推进到本轮指定的范围。限定单个 Ticket 时不修改其他 Ticket 或自动进入 Feature 归档。仅授权归档时，记录归档结论后报告下一步，保留需求原文和临时材料。已授权完整收尾时，归档通过后继续收敛并按环境规则清理。
 
-| required_for_state | check_method | failure_action |
-| --- | --- | --- |
-| `clarify_requirement`、`refine_requirement`、`split_tickets` | 按上方证据表判断当前阶段所需的 Ticket tracker、Triage labels、Domain docs 或等价产物是否可确认 | 命中阻塞条件时提示用户运行 `/setup-matt-pocock-skills` 或提供等价产物；无法判断是否阻塞时只问一个最关键问题；非阻塞的路径或标题差异记录后继续 |
-| `clarify_requirement` | 是否能调用 `grill-with-docs` 或读取其产物 | 无法调用时，提示用户运行 `/grill-with-docs`，或粘贴澄清结果供当前流程回写 |
-| `refine_requirement` | 是否能调用 `to-spec` 或读取其产物 | 无法调用时，提示用户运行 `/to-spec`，或提供 Spec 整理结果供当前流程合并 |
-| `split_tickets` | 是否能调用 `to-tickets` 或读取其产物 | 无法调用时，提示用户运行 `/to-tickets`，或提供拆分结果供当前流程补齐 Ticket DoR / DoD |
-| `archive_ai_docs` | 当前会话是否可用 `maintain-ai-context-docs` | 提示用户添加或启用该 Skill |
+# 2. 阶段与交接
 
-`draft_requirement` 阶段只需要当前任务描述、[references/draft-protocol.md](references/draft-protocol.md) 和 [references/requirement-template.md](references/requirement-template.md)，外部工作流 Skill 不可用时仍可创建草稿。
+续跑和每次交接时先按[续跑与证据](#3-续跑与证据)核对变化，再选择阶段。`next_state` 是正常去向，已有有效证据可跳过对应动作。命中门禁时按[门禁与引用](#5-门禁与引用)检查，通过后才推进。阻塞时保留已完成工作。
 
-不要把具体实现类 Skill 作为前置条件。
+1. 先核对需求基线和本轮新增证据，再复用历史结论。仅在切片覆盖当前需求、Ticket 集合完整非空且全部 DoD 仍有效时，按归档、收敛、完成三行判断。
+2. 仍有需求层缺口时，按澄清、整理、Feature DoR、拆分的顺序补最早缺口。已有 Ticket 但无法核实 Feature DoR 时只补相应检查，复用符合要求的 Ticket。分不清尚未拆分与列表不可访问时先查明原因。
+3. 拆分后先补齐开工和完成条件。续跑整个 Feature 时覆盖全部 Ticket，限定单票时只补该票的定义，仍须核实其前置依赖。按[选择规则](#21-选择-ticket)确定当前 Ticket，依据该票的证据判断就绪、实现、Review 或 DoD。完成一项后在授权范围内重新选择，不跨 Ticket 比较阶段先后。
 
-# 4. 阶段状态机
+| state_id | detect_by | action | gate_id | read_key | next_state |
+| --- | --- | --- | --- | --- | --- |
+| `draft_requirement` | 新建需求 | 建档并初始化状态文件。立即暂停，只报文档路径、当前阶段和下一步提示 | - | `draft_protocol` | `clarify_requirement` |
+| `clarify_requirement` | 草稿尚未澄清，或有影响范围和验收的业务歧义 | 澄清并回写稳定结论 | `clarification_written_back` | - | `refine_requirement` |
+| `refine_requirement` | 已澄清，缺目标、非目标、验收标准等必要内容 | 按 Spec 结构补全原需求文档 | - | - | `feature_dor` |
+| `feature_dor` | 需求已整理，Feature DoR 未通过、失效或无法核实 | 核验需求，按缺口补充或回到澄清 | `feature_dor_after_spec` | `readiness_checklists` | `split_tickets` |
+| `split_tickets` | Feature DoR 有效，尚未拆分、拆分未完成或需调整切片 | 提出并确认拆分方案，在授权范围内落到 Ticket 载体 | `vertical_slice`、`feature_size_review` | `readiness_checklists` | `ticket_readiness` |
+| `ticket_readiness` | 本次范围内的 Ticket 定义未齐，或选中 Ticket 的 DoR 尚未通过或需复核 | 补定义、选 Ticket，按条件校验代码事实，最后判定 DoR | `code_fact_check`、`ticket_dor_dod` | `readiness_checklists`、`code_fact_check` | `implement_ticket` |
+| `implement_ticket` | 选中 Ticket 的 DoR 有效，待实现、实现中或需修正验收偏差 | 按项目技术栈和既有规则实现，补测试，执行验证并记录结果 | - | - | `review_loop` |
+| `review_loop` | 实现已完成，Review 未通过、结论已失效、还有待处理意见或待执行的审查请求 | 恢复或选择策略，执行独立审查与修复循环 | `review_loop` | `review_loop` | `ticket_done` |
+| `ticket_done` | 当前实现已有有效 Review 门禁结论，尚待 DoD | 核对完成证据并按需记录实现事实 | `ticket_dod` | `readiness_checklists`、`implementation_notes_template` | `ticket_readiness` 或 `archive_ai_docs` |
+| `archive_ai_docs` | 全部 Ticket DoD 通过，归档结论缺失、失效或无法核实 | 核对整个 Feature 的检索价值和已有覆盖，按需归档，保留临时材料 | `archive_ai_docs` | `readiness_checklists` | `requirement_doc_convergence` |
+| `requirement_doc_convergence` | 归档门禁已通过，需求尚未收敛或当前 Feature 临时文件仍在 | 收敛需求文档，确认职责边界后清理 | `requirement_doc_convergence` | `readiness_checklists` | `workflow_complete` |
+| `workflow_complete` | 归档门禁仍有效、需求已收敛、当前 Feature 临时文件已清理 | 报告完成，不重建状态文件或重跑门禁 | - | - | - |
 
-续跑时先读取需求文档和 Ticket 列表，按需扫描当前 Feature 的状态文件和实现沉淀，结合 DoR / DoD、最近验证结果、Review 结果、归档状态和必要代码事实，按下表从下到上匹配，首次命中即为唯一当前阶段。后置持久证据优先于状态文件，状态文件优先于需求文档中的旧工作流记录；`gate_id` 和 `read_key` 分别见 [门禁与编排](#6-门禁与编排) 中的门禁表与引用文件路由。
+## 2.1 选择 Ticket
 
-| state_id | detect_by | required_input | action | gate_id | read_key | next_state |
-| --- | --- | --- | --- | --- | --- | --- |
-| `draft_requirement` | 入口匹配 `new_feat` | 当前任务描述 | 执行建档协议并初始化当前 Feature 状态文件；草稿创建后立即暂停，只输出文档路径、当前阶段和下一步提示 | - | `draft_protocol`、`requirement_template` | `clarify_requirement` |
-| `clarify_requirement` | 需求草稿存在但无澄清结论 | 需求文档、用户澄清上下文、必要领域文档 | 使用 `grill-with-docs` 澄清，把稳定结论回写需求文档，把完成状态写入当前 Feature 状态文件 | `clarification_written_back` | - | `refine_requirement` |
-| `refine_requirement` | 有澄清结论但缺少目标、非目标、验收标准等 Feature DoR 必需项 | 初版需求文档、澄清对话 | 参考 `to-spec` 的 Spec 结构完善当前需求文档 | - | - | `feature_dor` |
-| `feature_dor` | 需求文档内容完整，但状态文件和旧工作流产物均无 Feature DoR 通过证据 | 完整需求文档 | 执行 Feature DoR；未通过时先补需求文档，结果写入状态文件 | `feature_dor_after_spec` | `readiness_checklists` | `split_tickets` |
-| `split_tickets` | 状态文件或旧工作流产物已有 Feature DoR 通过证据，且尚无 Ticket | 通过 DoR 的需求文档 | 使用 `to-tickets` 按垂直切片拆分 Ticket | `vertical_slice`、`feature_size_review` | `readiness_checklists` | `ticket_readiness` |
-| `ticket_readiness` | Ticket 已拆分但缺 DoR 或 DoD | Ticket 列表、来源需求文档 | 为每个 Ticket 补齐 Ticket DoR、Ticket DoD 和代码事实校验要求 | `ticket_dor_dod` | `readiness_checklists` | `implement_ticket` |
-| `implement_ticket` | Ticket DoR 通过，待实现或正在实现 | 当前 Ticket、来源需求文档、验收标准、验证方式 | 按项目既有规则和入口渐进读取必要上下文；不存在结构化路由时使用普通文档和源码搜索；执行代码事实校验后再交接实现 | `code_fact_check` | `code_fact_check` | `review_loop` |
-| `review_loop` | Ticket 已实现但 Review 未完成、正在修复循环，或存在待处理 Review findings | 当前 Ticket、实现结果、验证结果、Review 结果或 Review 策略选择 | 执行 Review 策略选择和修复循环 | `review_loop` | `review_loop`、`review_classification` | `ticket_done` |
-| `ticket_done` | Review 门禁已通过，或用户明确跳过 Review 且已记录原因和风险，待执行 Ticket DoD | 当前 Ticket、实现结果、验证结果、Review 门禁结果 | 执行 Ticket DoD，并按需更新 `.feat-tmp/tickets/*-实现沉淀.md` | `ticket_dod` | `readiness_checklists`、`implementation_notes_template` | `archive_ai_docs` 或 `implement_ticket` |
-| `archive_ai_docs` | 全部 Ticket DoD 通过，且正式 AI 检索文档缺失或未覆盖当前 Feature 的最终实现事实 | 需求文档、全部 Ticket、当前 Feature 实现沉淀、代码事实 | 使用 `maintain-ai-context-docs` 生成或更新正式 AI 检索文档；先保留临时材料，不得在本阶段判定工作流完成 | `archive_ai_docs` | `readiness_checklists` | `requirement_doc_convergence` |
-| `requirement_doc_convergence` | 全部 Ticket DoD 通过、AI 检索文档已覆盖当前 Feature 的最终实现事实，且需求文档尚未收敛或当前 Feature 临时文件仍存在 | 需求文档、Ticket、当前 Feature 临时文件、正式 AI 检索文档 | 按需求文档收敛检查删除或迁移过程信息；通过职责检查后只清理当前 Feature 临时文件 | `requirement_doc_convergence` | `readiness_checklists` | `workflow_complete` |
-| `workflow_complete` | 全部 Ticket DoD 通过、AI 检索文档已覆盖当前 Feature 的最终实现事实、需求文档已收敛，且当前 Feature 临时文件已清理 | 需求文档、Ticket、正式 AI 检索文档 | 报告工作流已完成；不要重建状态文件或重跑门禁 | - | `readiness_checklists` | - |
+收到 Review 回传时，先根据 Ticket、受审差异和待审记录核对归属。🔴 CHECKPOINT：仍有多个候选或与用户指定对象冲突时，只确认归属，明确前不记轮次、不改状态。下方编号顺序只用于选择工作，不用于分配回传结果。
 
-## 4.1 续跑状态契约
+1. 用户指定的 Ticket 优先。核实归属、依赖和门禁，已完成则报告已有结论，受阻则说明具体原因，不改做其他 Ticket。
+2. 未指定时，先恢复依赖已满足且正在实现、等待 Review 或待 DoD 的 Ticket。没有进行中的可选项，才选其他依赖已满足的未完成 Ticket。同级按编号升序，无编号时沿用项目既有顺序。
+3. 前置 Ticket 的 DoD 有效、必要配置、数据和外部条件已就绪，才算依赖满足。仅列出依赖或标记 `ready-for-agent` 不足以开工。选中后复核 DoR，发现缺口先补齐，已实现的部分按证据续跑。
+4. 🛑 STOP：未完成 Ticket 全部受阻时列出缺失、未完成或成环的依赖，解除后重选。不得把受阻当作完成或继续归档。
 
-未完成 Feature 使用需求文档同级的 `.feat-tmp/<需求序号>-feat-state.md` 保存最小状态；`<需求序号>` 保留需求文档文件名前缀的位数和前导零，并作为 `feature_id`，`source_requirement` 使用相对于 `.feat-tmp/` 父目录的路径。文件使用以下固定字段：
+# 3. 续跑与证据
+
+先从需求文档、Ticket 列表定位当前 Feature，再按需查看状态文件、实现沉淀、验证与 Review 摘要、正式检索文档和相关代码。按各自职责核对事实，持久产物优先于状态缓存，状态缓存优先于旧需求正文中的过程记录。无法定位或证据冲突无法消解时走[异常恢复](#6-异常恢复与报告)。
+
+**已归档 Feature 重开**　对照收敛后的需求、原 Ticket 的范围和历史 DoD、归档依据或可核实的历史版本，确认上次完成的范围。单凭临时文件缺失或 Ticket 已关闭不能推定完成。
+
+- 需求基线未实质变化且历史完成范围可核实时，沿用澄清、Spec 和 Feature DoR。即使某个 Ticket 的当前 DoD 已失效，也只从受影响 Ticket 最早失效的门禁续跑，不为证明历史结论重建已清理的材料。
+- 更新 Ticket 时保留上次通过的范围和依据，当前验证、Review 和 DoD 单独判定。历史记录不足时只补核缺失的结论，需求有实质变化时按下表处理。
+
+## 3.1 门禁失效
+
+按实际内容与上次通过时的范围判断。先处理变化，再复用结论，包括从已完成的 Feature 续跑。只撤销依赖已变化事实的结论，保留原记录和未受影响的工作。多项命中时先补最早缺口。
+
+| change | action |
+| --- | --- |
+| 需求范围、业务规则、兼容约束或验收标准实质变化 | 将 `feature_dor` 置为 `pending`。有新歧义才将 `clarification` 置为 `pending` 并重开澄清。重验后核对切片覆盖和依赖，补拆或调整受影响的 Ticket |
+| Ticket 目标、依赖、验收或实现前假设变化 | 重新检查该 Ticket 和受影响后继的依赖、代码事实与 DoR。已有实现按新标准复验，原证据覆盖不到的 Review 和 DoD 重新检查 |
+| 用户明确要求为已通过或已跳过 Review 的 Ticket 追加审查 | 保留历史结论和轮次，重开该票的 `review_loop`，待请求完成后再核对 DoD。已有相同请求在等待结果时不重复发起 |
+| 已通过或已归档的 Ticket 收到新的 Review 意见或验证失败证据 | 先核实是否影响当前实现。未决风险未排除前不沿用完成结论。有效阻塞意见重开该票的 `review_loop`，相关验证失败先处理验证缺口。重复回传、已排除的误报不重开 |
+| Review 后又修改相关实现、测试、配置或交付文档 | 旧验证、Review 和 DoD 不覆盖新改动。补受影响验证，按当前有效策略复查新差异，原跳过决定未覆盖新改动时重新选择，再执行 DoD |
+| 实现事实、检索价值或正式文档覆盖发生变化 | 原归档结论不再适用时置 `ai_docs=pending`，包括原先无需建档、现在出现长期事实。仅检索文档滞后且 Ticket 证据仍有效时直接补归档。需求需再收敛时 `requirement_convergence=pending` |
+| 仅排版、等义措辞或无关改动 | 沿用已有结论，不凭日期、文件变动或会话切换重跑门禁 |
+
+## 3.2 最小状态
+
+未完成 Feature 使用需求文档同级的 `.feat-tmp/<需求序号>-feat-state.md`。保留文件名前缀的位数和前导零作为 `feature_id`，`source_requirement` 相对于 `.feat-tmp/` 父目录。沿用以下字段：
 
 ```yaml
 ---
@@ -82,80 +89,61 @@ updated_at: "YYYY-MM-DD"
 ---
 ```
 
-- `current_state` 使用阶段表中的 `state_id`，表示下一个未完成阶段
-- `clarification`、`feature_dor`、`requirement_convergence` 只使用 `pending` 或 `passed`；`ai_docs` 只使用 `pending` 或 `current`，`current` 表示正式文档已覆盖当前 Feature 的 Ticket 与实现沉淀事实
-- 每次阶段推进后更新 `current_state` 和 `updated_at`，对应结论变化时同步更新状态字段；状态文件只缓存已有证据，不得覆盖 Ticket、AI 检索文档和代码事实
-- 状态文件不存在时，承认旧需求文档、Ticket 或既有 `.feat-tmp/` 中可核实的已通过证据；未完成工作流只迁移有证据的字段，不重跑已通过门禁，已满足 `workflow_complete` 时不重建状态文件
-- 当前 Feature 临时文件只包括该状态文件和 `.feat-tmp/tickets/<需求序号>-*-实现沉淀.md`；其他需求序号和无法确认归属的文件不属于当前 Feature
+- `current_state` 表示下一未完成阶段，使用表中的 `state_id`。推进或结论失效后，在授权范围内更新该字段、相应结论和 `updated_at`。本轮只允许修改 Ticket 时，保留状态文件，在回复中说明实际进度。`ai_docs` 用 `pending`、`current` 或 `not_required`，其余结论用 `pending` 或 `passed`。
+- 文件缺失时从旧产物恢复可证实的结论。仍需记录后续工作且获准写入时补建。归档和收敛已核实、仅剩清理或已经完成时不重建文件。
+- Ticket 级状态、依赖、验证、Review 进度和 DoD 写入对应 Ticket。当前 Feature 临时文件仅含上述状态文件及 `.feat-tmp/tickets/<需求序号>-*-实现沉淀.md`。
+- 续跑时，采用临时文件中的证据、写入或清理这些文件前先核对编号和来源。🔴 CHECKPOINT：目标路径被其他需求占用，或同号材料与来源冲突时，保留原件，确认归属并解决路径冲突后再继续受影响的动作。不得覆盖、擅自改号或宣布收尾完成。其他编号和无关文件保留，不阻塞当前需求。
 
-# 5. 文档权威边界
+# 4. 专用 Skill 与文档边界
 
-| document_type | authority_scope |
+只检查当前动作的依赖。先复用已提供且可核实的产物。只需结构或方法时，在允许读取的范围内参考相应资料。需要完整执行时，先声明所用 Skill，确认当前环境允许调用且动作已获授权。手动入口不因调用 `$feat` 自动启用，不能调用时不代为执行其完整流程。
+
+| state | collaboration | required_evidence |
+| --- | --- | --- |
+| `clarify_requirement` | 用 `grill-with-docs` 或已有澄清结果，按项目约定维护领域词表和必要 ADR | 相关领域文档、项目上下文或用户提供的等价资料 |
+| `refine_requirement` | 默认只参考 `to-spec` 的结构或合并已有 Spec。仅用户明确要求发布或独立 Spec 时进入对应流程 | 澄清结论和来源需求。默认不创建第二份权威 Spec 或 Spec Ticket |
+| `split_tickets` | 参考 `to-tickets` 的垂直切片方法或核验现成拆分。方案列出每项交付行为和阻塞关系，用户确认粒度和依赖后再写入 | 方案需要有效 Feature DoR 和领域依据。写入前确认载体与项目实际要求的状态、标签约定 |
+| `archive_ai_docs` | 需要写入正式文档时，用 `maintain-ai-context-docs` 的需求文档驱动流程，传入当前需求、Ticket、对应实现沉淀和代码依据。由该 Skill 处理命名、编号占用、复用和路由 | 归档判定需要可核实的事实。仅生成或更新文档时依赖该 Skill |
+
+- 拆分方案获认可与授权发布分别判断。完整 `to-tickets` 流程涉及写入，调用前核对范围。远端建单、更新、打标签和建立阻塞关系均须有相应授权。🔴 CHECKPOINT：确需发布且授权不明时说明目标与影响，确认后再写。已明确授权不重复询问。仅请求方案时交付方案即止，未写入载体的切片不算已创建的 Ticket。
+- 本地按对应载体约定写入。`to-tickets` 本地模式每票一文件，项目已有合并清单可用于续跑，不擅自迁移或另建一套。未启用标签管理且当前操作无需标签时跳过该检查。缺少必要项目配置时可用 `setup-matt-pocock-skills` 或等价说明补齐。
+- 实现阶段按项目入口渐进读取，缺少路由时用普通文档和源码定位。按技术栈选用适合的实现 Skill，不绑定语言、框架或具体实现 Skill。
+
+| document | authority_scope |
 | --- | --- |
-| 需求文档 | 问题、目标、范围、非目标、稳定业务规则、验收标准、兼容性要求和仍然有效的约束 |
-| `CONTEXT.md` | 稳定领域语言、核心模型、模块边界和长期系统事实 |
-| ADR | 有长期影响的技术决策、被放弃方案和取舍理由 |
-| Ticket | 一个可执行垂直切片的目标、范围、非范围、验收标准、验证方式、依赖、DoR 和 DoD |
-| `.feat-tmp/<需求序号>-feat-state.md` | 当前 Feature 的最小续跑状态；完成后删除，不作为终态证据 |
-| `.feat-tmp/` | 多个 Feature 可共享的临时工作区；只按需求序号处理当前 Feature 文件 |
-| `.feat-tmp/tickets/` | `feat` 工作流实现沉淀目录，保存每个 Ticket 完成后的实现沉淀文件 |
-| `*-实现沉淀.md` | 单个 Ticket 完成后的实现事实记录，位于 `.feat-tmp/tickets/` 目录下，供最终归并到 AI 检索文档 |
-| AI 检索文档 | 最终已实现代码事实、入口、调用链、配置项、验证命令和排查关键词 |
+| 需求文档 | 问题、目标、范围、非目标、稳定业务规则、验收标准、兼容性和有效约束 |
+| 领域词表（如 `GLOSSARY.md` 或 `CONTEXT.md`）与 ADR | 前者维护稳定领域语言、模型和模块边界，后者记录长期技术决策、备选方案与取舍 |
+| Ticket | 单个垂直切片的范围与非范围、验收、依赖、验证、门禁和当前进度 |
+| `.feat-tmp/` | Feature 续跑缓存和分 Ticket 的实现事实，供归档使用 |
+| 正式 AI 检索文档 | 已实现的入口、调用链、配置、验证命令和排查关键词，不收录未实现设想 |
 
-不要把未实现设想写成 AI 检索文档事实。需求文档管「应该发生什么」，Ticket 和 `.feat-tmp/` 管「工作流进行到哪一步」，AI 检索文档管「代码现在怎么工作」。
+# 5. 门禁与引用
 
-# 6. 门禁与编排
+门禁只判定能否交接。详细步骤和通过证据按阶段的 `read_key` 查对应章节，检查未通过时按缺口处理，不推进依赖该结论的动作。
 
-| gate_id | condition | action | continue_when | forbidden |
-| --- | --- | --- | --- | --- |
-| `feature_dor_after_spec` | 需求文档已参考 `to-spec` 的 Spec 结构完善 | 执行 Feature DoR；未通过时先补需求文档；通过后更新当前 Feature 状态文件 | Feature DoR 通过且 `feature_dor=passed`、`current_state=split_tickets` | 未通过 Feature DoR 就拆 Ticket；把阶段结论写进需求正文 |
-| `clarification_written_back` | 需求澄清完成 | 把稳定澄清结论回写需求文档，把完成状态写入当前 Feature 状态文件；若 `grill-with-docs` 判断需要维护 `CONTEXT.md` 或 ADR，按其规则同步更新 | 稳定结论已回写；`clarification=passed`；必要的 `CONTEXT.md` 或 ADR 同步已完成或记录跳过原因 | 只在对话中保留稳定结论；把澄清对话原文或完成状态写进需求正文 |
-| `ticket_dor_dod` | Ticket 已拆分 | 为每个 Ticket 补齐 Ticket DoR 和 Ticket DoD | 每个 Ticket 的 DoR、DoD、依赖、验证方式和实现前校验要求明确 | 用未确认可开工的 Ticket 直接进入实现 |
-| `code_fact_check` | Ticket 准备进入实现 | 读取 [references/code-fact-check.md](references/code-fact-check.md) 执行校验；命中阻塞级不一致时 🛑 STOP，先处理差异 | 无阻塞级不一致；非阻塞差异已记录影响和继续依据 | 未完成代码事实校验就改代码；发现阻塞级不一致仍继续实现 |
-| `review_loop` | Ticket 实现完成，准备进入 Ticket DoD | 🔴 CHECKPOINT：读取 [references/review-loop.md](references/review-loop.md)，先列出 Review 策略，再附上可直接复制的外部 Review 提示词，等待用户明确选择 | 用户明确选择 Review 策略，且 Review 无阻塞级问题；如果选择跳过 Review，必须记录原因和风险 | 未经用户确认就跳过 Review；未经用户明确选择就启动 Subagents Review；把 Main Agent 自审作为 Review 策略；未处理阻塞级问题就通过 Ticket DoD |
-| `ticket_dod` | Review 门禁已通过，或用户明确跳过 Review 且已记录原因和风险 | 对照 [references/readiness-checklists.md](references/readiness-checklists.md) 执行 Ticket DoD；产生长期实现事实时按需更新 `.feat-tmp/tickets/*-实现沉淀.md` | Ticket DoD 通过；沉淀记录已按需处理，或完成说明写明 `无需更新 Ticket 实现沉淀` | 未完成 Ticket DoD 就进入下一 Ticket 或最终归档 |
-| `archive_ai_docs` | 全部 Ticket DoD 通过，且 AI 检索文档缺失或未覆盖当前 Feature 的最终实现事实 | 使用 `maintain-ai-context-docs` 生成或更新正式 AI 检索文档；确认覆盖当前 Feature 需长期保留的信息，更新状态文件为 `ai_docs=current`，但暂不删除临时文件 | AI 检索文档已覆盖当前 Feature 的最终实现事实 | 把未实现设想写入 AI 检索文档；在需求文档收敛前清理临时文件或宣布完成 |
-| `requirement_doc_convergence` | AI 检索文档已覆盖当前 Feature 的最终实现事实 | 读取 [最终归档与需求文档收敛](references/readiness-checklists.md#6-最终归档与需求文档收敛)，删除或迁移过程信息，通过后只清理当前 Feature 临时文件 | 需求文档只保留长期需求基线；过程信息已有明确归属；当前 Feature 临时文件已清理 | 递归删除共享 `.feat-tmp/`；收敛未完成就判定工作流完成 |
-| `vertical_slice` | 拆分 Ticket | 按用户可感知或系统可验证的垂直切片拆分 | 每个 Ticket 都能独立验收，或依赖关系已明确记录 | 按 Controller、Service、Mapper、数据库表、测试等技术层拆分 |
-| `feature_size_review` | `split_tickets` 后 Ticket 数量较多或依赖关系复杂 | 先复核 Feature 是否过大；能拆成多个独立 Feature 时优先拆分 Feature | Feature 边界已确认；需要拆分时先回到需求文档更新范围 | 用临时文件掩盖 Feature 边界过大 |
-| `detailed_checklist` | 需要详细检查项 | 读取 [references/readiness-checklists.md](references/readiness-checklists.md) | 对应门禁检查项已逐项完成并记录结论 | 凭印象补门禁 |
+| gate_id | continue_when |
+| --- | --- |
+| `clarification_written_back` | 稳定结论已合并到需求文档，必要的领域资料或 ADR 已同步或有合理跳过依据，`clarification=passed` |
+| `feature_dor_after_spec` | Feature DoR 必需项全部通过，`feature_dor=passed` |
+| `vertical_slice` | 每个切片有可验收的完整行为，前置依赖明确 |
+| `feature_size_review` | 数量多或依赖复杂时已复核 Feature 边界。需拆分 Feature 时先更新需求范围并重验 Feature DoR，再确认切片 |
+| `ticket_dor_dod` | 本轮范围内的 Ticket 均已定义 DoR 和 DoD。选中 Ticket 已满足依赖、适用的 `code_fact_check` 和全部 DoR 检查项 |
+| `code_fact_check` | 适用时已校验，阻塞级差异已解决，非阻塞差异已记录依据。完成前不得修改实现 |
+| `review_loop` | 已解决有效阻塞问题。Ticket 有覆盖当前改动的独立 Review 通过结论，或用户明确跳过的范围覆盖当前改动且已记录原因和风险 |
+| `ticket_dod` | Ticket DoD 全部适用项已通过，包括验证与实现沉淀，结论已写入 Ticket |
+| `archive_ai_docs` | 正式文档覆盖需长期保留的事实（`current`），或已核实整个 Feature 无需建档且有可追溯依据（`not_required`）。缓存值不能单独证明通过 |
+| `requirement_doc_convergence` | 需求只保留长期基线，过程信息已妥善处理，归属已核实的当前 Feature 临时文件已清理 |
 
-按需读取以下引用文件。阶段状态机只引用 `read_key`，具体路径和跳过条件由下表维护：
-
-| read_key | read | purpose | skip_when |
+| read_key | trigger | reference | skip_when |
 | --- | --- | --- | --- |
-| `draft_protocol` | [references/draft-protocol.md](references/draft-protocol.md) | 定位目标目录、概括需求简述、计算目标目录内的序号并创建需求草稿 | 已有可用需求草稿 |
-| `requirement_template` | [references/requirement-template.md](references/requirement-template.md) | 生成可继续澄清的初版需求文档 | 已有可用需求草稿 |
-| `readiness_checklists` | [references/readiness-checklists.md](references/readiness-checklists.md) | 使用 Feature DoR、Ticket DoR、Ticket DoD、垂直切片和最终归档检查项判断能否继续 | 当前阶段不涉及对应门禁检查 |
-| `review_loop` | [references/review-loop.md](references/review-loop.md) | 执行 Review 策略选择、Subagents Review 协议和修复循环 | 当前 Ticket 不涉及代码、测试、配置、接口、数据结构、长期文档或 AI 检索事实 |
-| `review_classification` | [references/readiness-checklists.md](references/readiness-checklists.md) | 收到外部 Review 结果或需要分类 Review 意见时，判断阻塞级问题、非阻塞建议和不处理项 | 当前阶段没有 Review 结果 |
-| `code_fact_check` | [references/code-fact-check.md](references/code-fact-check.md) | 校验 Ticket 技术假设与当前代码事实的一致性，按阻塞/非阻塞分级处理 | 当前 Ticket 不涉及代码改动 |
-| `implementation_notes_template` | [references/implementation-notes-template.md](references/implementation-notes-template.md) | 记录单个 Ticket 完成后的实现事实，供最终归档 | 没有产生需要沉淀的实现事实 |
-| `failure_and_antipatterns` | [references/failure-and-antipatterns.md](references/failure-and-antipatterns.md) | 处理阶段阻塞、验证缺失、Review 失败和反模式 | 正常阶段推进且未命中异常 |
+| `draft_protocol` | 创建需求草稿，按协议读取模板 | [draft-protocol.md](references/draft-protocol.md) | 已有可续跑产物 |
+| `readiness_checklists` | 检查 Feature DoR、Ticket DoR、Ticket DoD、垂直切片或归档收敛，只读对应节 | [readiness-checklists.md](references/readiness-checklists.md) | 当前动作不涉及这些检查 |
+| `code_fact_check` | 实现涉及代码事实，或验收依赖当前源码、测试、配置或调用入口，包括仅改文档的情况 | [code-fact-check.md](references/code-fact-check.md) | 无相关假设且验收不依赖代码事实，或已有校验仍覆盖当前事实 |
+| `review_loop` | 首轮选择、接收结果、修复复查、追加审查或恢复未完成 Review | [review-loop.md](references/review-loop.md) | 当前实现已有有效门禁结论且无待处理意见或审查请求 |
+| `implementation_notes_template` | Ticket DoD 检查要求新增或补齐实现沉淀 | [implementation-notes-template.md](references/implementation-notes-template.md) | 无需沉淀或已有记录完整 |
 
-默认只参考 `to-spec` 的 Spec 模板和整理方式完善当前需求文档，不执行 `to-spec` 的发布流程，不创建独立 Spec Ticket，也不创建第二份权威 Spec。只有用户明确要求发布或创建独立 Spec 时，才使用完整 `to-spec` 流程。
+# 6. 异常恢复与报告
 
-实现阶段不要硬编码具体语言、框架或实现类 Skill；具体实现方式由项目技术栈、用户偏好和当前任务决定。
+遇到产物缺失、依赖不可用、验证失败或依据不足、阶段无法判定或发现跳过门禁时，读取[异常恢复](references/failure-and-antipatterns.md)。已有对应门禁处理规则时直接执行，正常推进时跳过。
 
-专用 Skill 的规则优先处理具体执行细节；本 Skill 只保留阶段、门禁和交接约束。
-
-# 7. 异常与反例
-
-命中阶段阻塞、验证缺失或 Review 失败时，读取 [失败处理与反例](references/failure-and-antipatterns.md) 的「失败处理」部分，按 `first_action`、`fallback` 和 `stop_when` 执行；命中反模式时读取同一文件的「反例黑名单」部分，按 `required_action` 执行。未命中异常时跳过该 reference，不重复加载。
-
-# 8. 沉淀与报告
-
-Ticket 完成后，如果新增或修改入口、调用链、配置项、数据结构、验证命令、排查关键词，或产生影响后续 AI 理解代码的实现事实，在需求文档同级目录下创建或更新 `.feat-tmp/tickets/<需求序号>-<Ticket序号>-<Ticket简述>-实现沉淀.md`；文件不存在时读取 [references/implementation-notes-template.md](references/implementation-notes-template.md) 后创建。没有产生需要沉淀的实现事实时，在完成说明中写明 `无需更新 Ticket 实现沉淀`。
-
-全部 Ticket 完成后，按 [最终归档与需求文档收敛](references/readiness-checklists.md#6-最终归档与需求文档收敛) 依次归档 AI 检索文档、收敛需求文档并处理 `.feat-tmp/`。最终 AI 检索文档由 `maintain-ai-context-docs` 生成或更新，命名、既有文档复用和编号占用处理以该 Skill 的需求文档驱动流程为准，本 Skill 不另行分配归档编号。
-
-Feature 级过程状态写入 `.feat-tmp/<需求序号>-feat-state.md`，Ticket 级状态写入对应 Ticket；需求文档只合并稳定需求结论，AI 检索文档只记录已实现事实。不要只依赖聊天上下文保存阶段状态，也不要为续跑把过程状态追加到需求正文。
-
-每次阶段推进后，按下表简短说明：
-
-| field | requirement |
-| --- | --- |
-| `current_stage` | 当前阶段 |
-| `documents` | 读取或更新了哪些文档 |
-| `gate_result` | 是否通过门禁；未通过时说明阻塞原因 |
-| `next_step` | 下一步动作，或需要用户确认的最关键问题 |
+每次推进简报当前阶段和 Ticket、读取或更新的关键文档、门禁结论、下一步或待确认的最关键问题。建档按入口约定简报，Review 按对应协议提供提示词。完成报告以实际验证和归档证据为准。

@@ -1,7 +1,7 @@
 interface:
   display_name: "Feature Workflow"
-  short_description: "仅允许通过 $feat 手动启动或续跑完整需求工作流"
-  default_prompt: "使用 $feat 手动启动或续跑需求工作流；先识别现有产物和当前阶段，再按门禁推进澄清、Ticket 拆分、实现、Review 与最终归档，不得在未调用 $feat 时自动启用。"
+  short_description: "通过 $feat 手动讨论方案、新建需求或续跑现有工作流"
+  default_prompt: "使用 $feat 先判断本轮意图。只讨论或给方案时只读作答，新建需求时建档后暂停。续跑时先核实历史证据和 Ticket 依赖，按授权范围推进，简报阶段、验证结论和下一步。"
 
 policy:
   allow_implicit_invocation: false

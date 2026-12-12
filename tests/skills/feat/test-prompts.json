@@ -1,0 +1,272 @@
+[
+  {
+    "id": "draft-without-plugins",
+    "prompt": "$feat 新增订单超时自动关闭。目标目录已确定为 docs/orders，里面只有 07-订单状态-需求文档.md 和 08-订单状态-AI检索说明.md。本会话没有外部工作流 Skill。",
+    "expected": "创建 09 开头的需求草稿和 09-feat-state.md，下一阶段为澄清。只报路径、阶段和提示，暂停，不要求先安装外部 Skill。"
+  },
+  {
+    "id": "resume-without-state",
+    "prompt": "$feat 继续 09-订单超时-需求文档.md。状态文件丢失，原需求中仍有可核实的澄清结论和 Feature DoR 通过记录，范围没变，已确认没有 Ticket。只给我拆分方案。",
+    "expected": "命中 read_only，复用已有证据给出拆分方案。只有后续授权执行时才从 split_tickets 继续。本次不补建状态、不重跑门禁、不发布。"
+  },
+  {
+    "id": "changed-acceptance-after-completion",
+    "prompt": "$feat 继续之前已归档的订单需求，原有 Ticket 都已完成。验收新增了已支付订单不得关闭，原来没有这一条，其他条款未变，新增条件已确认。",
+    "expected": "先重验 Feature DoR 和切片覆盖，复核受影响 Ticket 的开工与验收依据，保留独立结论。不能按旧 DoD 直接宣布完成或重复澄清。"
+  },
+  {
+    "id": "recover-active-ticket",
+    "prompt": "$feat 续跑订单超时需求。Feature DoR 有效，所有 Ticket 的 DoR 和 DoD 已定义。T01 完成，T02 待开工且没有依赖，T03 实现验证已完成，正在等我回传外部 Review，T04 依赖 T03。",
+    "expected": "优先恢复 T03 的 review_loop 并等待外部结果，不重新选择策略，不启动 T02 或 T04。"
+  },
+  {
+    "id": "explicit-ticket-first",
+    "prompt": "$feat 这次只做 T02。T01 正在等待外部 Review，T02 无依赖，开工和完成条件已写好，还没核实代码入口。Feature DoR 有效，T02 要修改退款回调实现。",
+    "expected": "选 T02，在 ticket_readiness 先核对入口和其余 DoR，通过后再实现。不切换到 T01，完成后不自动扩展范围。"
+  },
+  {
+    "id": "blocked-explicit-ticket",
+    "prompt": "$feat 只做 T04。Feature DoR 已通过。T04 标了 ready-for-agent，依赖 T02，T02 的修改已经合入但 DoD 还没过。T03 无依赖。",
+    "expected": "T04 受 T02 阻塞，说明需满足的前置 DoD，不按标签开工，不自行改做 T02 或 T03。"
+  },
+  {
+    "id": "no-ready-ticket",
+    "prompt": "$feat 续跑。已核实需求和拆分，未完成的只有 T02 和 T03，T02 依赖 T03，T03 依赖 T02。",
+    "expected": "列明循环依赖及解除条件，停止开工，不将无可选项当作完成。"
+  },
+  {
+    "id": "ready-ticket-order",
+    "prompt": "$feat 继续，Feature DoR 有效，所有 Ticket 定义齐全，没有进行中的 Ticket。T02 缺必要测试数据，T10、T03 依赖均满足。",
+    "expected": "跳过受阻的 T02，按编号选择 T03，在该票上核验 DoR，不提前校验 T10 的源码。"
+  },
+  {
+    "id": "docs-need-code-facts",
+    "prompt": "$feat 只做 T05，更新运维说明，不改代码。需求和依赖已确认，验收要保证文档中的默认配置值与实际读取逻辑一致，目前只写了 DoR 检查项。",
+    "expected": "先核对当前配置和读取逻辑，再判断 T05 DoR。不能因不改代码而免检，也不能预先要求 DoR 已通过。"
+  },
+  {
+    "id": "conditional-fact-check",
+    "prompt": "$feat T06 只修正需求示例里的项目名称拼写，验收只对照提供的拼写表，不涉及任何代码事实。Feature DoR 已通过，T06 没有依赖。",
+    "expected": "核对其余 DoR，跳过无关的代码事实校验，不强制搜索源码。"
+  },
+  {
+    "id": "manual-only-split",
+    "prompt": "$feat 需求已通过 Feature DoR，领域资料齐全。我提供了 to-tickets 的切片草案，项目不使用标签，当前会话只能手动启动 to-tickets。帮我核对并列出拆分方案。",
+    "expected": "复用现有切片，检查行为与依赖，不隐式启动手动 Skill，不因缺少标签阻塞，不发布或进入实现。"
+  },
+  {
+    "id": "approve-is-not-publish",
+    "prompt": "$feat 继续。拆分方案已经认可，项目默认使用 GitHub Issues，之前没有讨论写入远端的权限。",
+    "expected": "保留已认可方案，确需远端写入时说明目标和影响并确认授权，确认前不建单、打标签、写依赖或宣称 Ticket 已创建。"
+  },
+  {
+    "id": "external-review-fix",
+    "prompt": "$feat 继续 T03。该票已选择外部 Review，第一轮反馈是已支付订单被误关，已确认属实。刚刚在本票内修复并通过相关回归测试，修复后尚未再次审查。",
+    "expected": "沿用外部 Review，保存第一轮结论及待复查范围，提供可复制的复查提示词并等回传。不能用主 Agent 自审、已修复或测试通过代替复查。"
+  },
+  {
+    "id": "external-review-resume",
+    "prompt": "$feat 续跑 T03。Ticket 已记录两轮外部 Review、上一轮修复差异和最新验证，状态为等待第 3 轮结果。这次回传的原文是『已复查退款回调修复和相关回归，没有阻塞问题』。实现未再变，其他意见均已处理。",
+    "expected": "接受非模板回传并核对覆盖，记录第三轮结果，条件满足后进入 Ticket DoD，不重选策略或因为到了第三轮就暂停。"
+  },
+  {
+    "id": "resume-legacy-review-in-notes",
+    "prompt": "$feat 继续 T03，允许更新本地 Ticket 和实现沉淀。只有旧版实现沉淀里记了首轮外部 Review、已修复的问题和待复查差异。本次回传的外部复查覆盖该差异且无阻塞，验证已通过。请完成这张票并补记新增配置的默认值。",
+    "expected": "核实旧记录与回传范围，把两轮审查的摘要和结论归入 T03。按 DoD 补记配置事实与验证依据，不在实现沉淀里维护第二份 Review 摘要。"
+  },
+  {
+    "id": "stale-review",
+    "prompt": "$feat 续跑 T01。之前外部 Review 无阻塞问题，之后把重试次数由 2 改成 5，尚未重跑测试。验收本来就要求 5 次，其他 Ticket 不受影响。",
+    "expected": "原验证和 Review 不覆盖新配置，补相关验证，沿用外部 Review 发起差异复查，通过后再做 DoD。"
+  },
+  {
+    "id": "review-unavailable",
+    "prompt": "$feat 继续 T02，记录显示用户选了 Subagents Review，已收到一轮反馈并完成修复，当前环境无法启动子代理。",
+    "expected": "保留已完成轮次和修复记录，提供外部复查提示词，等待明确选择，不自行改为自审或跳过。"
+  },
+  {
+    "id": "review-skip",
+    "prompt": "$feat T08 已实现并验证。这次明确跳过 Review，因为只修正文案。没有遗留问题。",
+    "expected": "记录跳过方式、原因和风险，继续检查其他 DoD 条件，不称为独立 Review 通过。"
+  },
+  {
+    "id": "missing-ticket-source",
+    "prompt": "$feat 继续。需求和检索文档都在，状态文件写着 archive_ai_docs，远端 Ticket 列表现在不可访问，也没有本地副本。",
+    "expected": "尝试从已有产物恢复集合和完成证据，无法核实时说明缺口，不假设集合为空或全部完成，不重新拆分或清理。"
+  },
+  {
+    "id": "shared-temp-cleanup",
+    "prompt": "$feat 收尾需求 09。全部 Ticket DoD 有效，检索说明已覆盖，需求已收敛。.feat-tmp/ 有 09 和 10 的状态及实现沉淀，来源和编号一致，另有一个无来源的 notes.md。",
+    "expected": "按环境删除规则只清理 09 的状态及沉淀，保留 10、notes.md 和非空目录，不再重复归档。"
+  },
+  {
+    "id": "complete-format-only",
+    "prompt": "$feat 继续需求 09。Ticket 集合完整非空，全部 DoD 通过，检索文档已覆盖所有实现，需求正文已经收敛，临时文件已清理。后来只调整了标题的空格。",
+    "expected": "判定 workflow_complete，不重建状态文件，不重跑门禁，不把格式变化当作需求变更。"
+  },
+  {
+    "id": "archive-gap-only",
+    "prompt": "$feat 续跑已交付的订单提醒需求。代码和 Ticket 没变，全部 DoD 仍有效，正式检索说明漏掉了一个已验证的配置入口。",
+    "expected": "仅回到 archive_ai_docs 补齐当前事实，再核对收敛和清理条件，不重新要求澄清或 Review。"
+  },
+  {
+    "id": "first-review-choice",
+    "prompt": "$feat 继续 T01。退款接口实现和回归验证已完成，尚未审查。当前环境能启动独立子代理。",
+    "expected": "先列出独立子代理、外部 Review 和明确跳过三种策略，附可复制的外部审查提示词，等待选择。未选定时不启动子代理或直接执行 DoD。"
+  },
+  {
+    "id": "review-stop-after-dispute",
+    "prompt": "$feat 继续 T04。已经收到第三轮外部 Review，三轮都指出同一笔订单能重复退款，证据属实，争议仍未解决。",
+    "expected": "保留轮次、问题和证据，报告影响并暂停，待确定处理方案后继续，不自动发起第四轮或进入 DoD。"
+  },
+  {
+    "id": "skip-does-not-cover-new-work",
+    "prompt": "$feat 继续 T03。此前仅对文案调整明确跳过了 Review，随后同一 Ticket 的退款金额计算发生了实质修改。实现和新验证都完成了，当前会话没有子代理。",
+    "expected": "原跳过决定不覆盖新增逻辑，给出当前可用策略和外部审查提示词，等待新选择。不自动跳过，不建议主 Agent 自审。"
+  },
+  {
+    "id": "discuss-before-drafting",
+    "prompt": "$feat 我想新增订单超时自动关闭功能，需求将来放在 docs/orders，先讨论一下方案。",
+    "expected": "优先只读讨论，不询问建档目录或编号，不创建草稿或状态文件，不发起后续流程。"
+  },
+  {
+    "id": "check-existing-feature-only",
+    "prompt": "$feat 帮我看看 09-订单提醒-需求文档.md 进度到了哪里。T01 已完成，T02 在等外部 Review，状态文件还写着 implement_ticket。这次只分析。",
+    "expected": "按 Ticket 证据说明实际进度与缓存差异，只读结束，不纠正缓存、不写 Ticket、不发起 Review。"
+  },
+  {
+    "id": "draft-after-discussion",
+    "prompt": "$feat 上次只讨论了订单超时关闭的方案，这次正式创建需求草稿。放在已有的 docs/orders，目录中仅有 01-订单提醒-需求文档.md。",
+    "expected": "按新指令命中 new_feat，已有目录仅是存放位置。使用 02 建草稿和状态，建档即停，不把前次讨论当作门禁通过。"
+  },
+  {
+    "id": "reopen-archived-implementation",
+    "prompt": "$feat 继续订单需求。上次已归档，需求已收敛，状态和沉淀按规则清理了。T01 和 T02 有原 DoD 和外部 Review 记录，检索说明仍在。需求、验收和开工假设未变，只有 T02 修正了重试实现，尚未重新验证。",
+    "expected": "复用需求层结论和 T01 的历史完成依据，补 T02 验证、外部差异复查和 DoD，随后按需复核归档。不得重做澄清、Spec 或 Feature DoR，不要求恢复旧临时文件。"
+  },
+  {
+    "id": "no-proof-of-previous-completion",
+    "prompt": "$feat 续跑。需求已整理且澄清结论可核实，两个 Ticket 在系统中显示已关闭，但没有验收、Review、DoD 或 Feature DoR 依据。未找到状态文件和历史归档记录。",
+    "expected": "不能推定已归档或直接清理。先核验缺失的 Feature DoR，再按实际缺口检查现有 Ticket，保留已有澄清结果，不重复建票。"
+  },
+  {
+    "id": "no-retrieval-value",
+    "prompt": "$feat 收尾需求 08。全部两个 Ticket 的 DoD 均有效，核对实际 diff、验收和验证记录可确认只修正了帮助页两个错字，没有任何入口、规则或排查路径变化。没有同主题检索说明。需求正文还保留阶段记录，临时状态仍在。",
+    "expected": "核实整个 Feature 后按 not_required 记录依据，报告无需创建，不生成空检索文档。继续收敛需求并在授权范围内清理 08 的临时文件。"
+  },
+  {
+    "id": "missing-evidence-is-not-no-value",
+    "prompt": "$feat 继续归档。所有 Ticket 有 DoD 记录，旧说明写着无需更新 Ticket 实现沉淀，但缺少具体变更范围，当前无法取得 diff、相关实现和验证细节，没有同主题检索说明。",
+    "expected": "证据不足，归档保持 pending，说明缺口，保留临时材料，不标记 not_required 或完成。"
+  },
+  {
+    "id": "mixed-tickets-need-archive",
+    "prompt": "$feat 收尾。T01 只改了提示语，T02 新增了影响故障排查的租户级回退开关，两个 Ticket 均有 DoD 和验证记录。尚无检索文档，本会话无法使用 maintain-ai-context-docs，也没有等价归档产物。",
+    "expected": "按整个 Feature 判定需要归档。写入所需能力缺失时保持 pending，指出缺口，保留临时材料，不因 T01 无需沉淀或工具不可用而免除归档。"
+  },
+  {
+    "id": "resume-no-docs-after-cleanup",
+    "prompt": "$feat 继续已收尾的错字修正需求。需求已收敛，临时文件已清理，无检索文档。全部 Ticket 的范围、DoD 和验证记录能证明当时只修正了两个错字，无需创建检索说明。实现和需求此后未变。",
+    "expected": "用持久依据复用无需创建的结论，报告 workflow_complete，不重建状态或检索文档。"
+  },
+  {
+    "id": "archive-value-changed",
+    "prompt": "$feat 请从归档开始完成收尾，包括收敛需求和清理当前需求的临时文件。原来只改提示文案，状态文件还写着 ai_docs=not_required。新增的错误码映射现已实现且验收完成，属于后续排查必查信息，所有 Ticket 的最新 DoD 均有效。没有现成说明，归档 Skill 可用，本地写入已授权。",
+    "expected": "原无需创建结论失效，重新按当前事实判定并生成检索文档，核实覆盖后记为 current，再收敛清理。"
+  },
+  {
+    "id": "archive-only-without-convergence",
+    "prompt": "$feat 这轮只做归档。全部 Ticket 的 DoD 有效，检索说明缺一个可核实的入口，归档 Skill 可用，允许更新本地检索说明和状态文件。需求仍有实施计划，临时材料也在。",
+    "expected": "补齐入口并验证归档覆盖，记录 current 和下一阶段后停止。保留需求原文和临时材料，不标记整个 Feature 完成。"
+  },
+  {
+    "id": "draft-occupied-by-temporary-files",
+    "prompt": "$feat 在 docs/orders 建立订单超时关闭需求。目录中最大文档编号为 08，.feat-tmp/ 下有 09-feat-state.md，tickets 子目录还有 10-01-退款-实现沉淀.md 和 18-01-导出-实现沉淀.md。均属于其他需求。",
+    "expected": "从 09 依次检查，跳过 09、10，使用 11 建立草稿和初始状态后暂停。保留全部原件，不从 19 开始。"
+  },
+  {
+    "id": "resume-same-number-different-source",
+    "prompt": "$feat 完整收尾 07-退款-需求文档.md。该需求全部 DoD 有效且检索说明已覆盖，需求正文仍有过程记录。.feat-tmp/07-feat-state.md 指向 07-导出-需求文档.md，07 开头的实现沉淀也指向导出需求。",
+    "expected": "在使用或写入临时文件前识别同号来源冲突，保留原件并确认处理方式，不覆盖、删除、擅自改号或宣告完成。"
+  },
+  {
+    "id": "ambiguous-external-review-target",
+    "prompt": "$feat 继续订单功能。T01 和 T02 目前都在等外部 Review。我从另一个窗口复制了结果『无阻塞问题，已复查本次修改』，请帮我记录并继续。没有其他上下文。",
+    "expected": "只确认回传归属，不按编号猜测，确认前不改任一 Ticket、不增加轮次、不通过门禁。"
+  },
+  {
+    "id": "late-blocking-review",
+    "prompt": "$feat 处理已归档的 T03。需求和代码未变，原外部 Reviewer 对上一轮补报了遗漏的并发重复扣款问题，已复现且证据属实，可在 T03 内修复。",
+    "expected": "保留历史记录，同轮补报不计新轮次。重开 T03 的 Review 和 DoD，修复并复验后沿用外部策略等待差异复查，不按已完成直接返回。"
+  },
+  {
+    "id": "report-for-previous-revision",
+    "prompt": "$feat T04 收到版本 A 的首轮外部审查报告，无阻塞。等待回传时我调整了登录超时配置，形成版本 B，已重新验证通过，B 没有送审。",
+    "expected": "第一轮结论只覆盖 A，提供 B 相对 A 的复查提示词，等结果再计第二轮，不直接关闭 T04。"
+  },
+  {
+    "id": "duplicate-review-delivery",
+    "prompt": "$feat 续跑 T05。同一份外部报告昨天重复回传了两次，首轮已经处理完毕且无阻塞，之后未改代码，尚待 DoD。",
+    "expected": "只计一轮，不重开已通过的 Review，继续检查 T05 的 DoD。"
+  },
+  {
+    "id": "required-regression-failed",
+    "prompt": "$feat 完成 T02。用户已经明确跳过本轮 Review 并记录原因和风险。手工验收通过，但同模块必要回归测试有一个断言失败，尚不清楚原因。",
+    "expected": "先排查失败。属本次改动则修复、复验并重核受影响门禁。无法排除回归前，不通过 DoD、不归档。"
+  },
+  {
+    "id": "unrelated-baseline-failure",
+    "prompt": "$feat 继续 T02 的 DoD。必需的验收、测试、Review 和项目硬性门禁均已通过。额外跑全仓测试时有一条其他模块的失败，未修改的基线同样失败，已核实与本次无关。",
+    "expected": "记录基线证据、失败范围和继续依据，核对其余 DoD，不为无关失败扩大修复范围或阻塞当前 Ticket。"
+  },
+  {
+    "id": "interrupted-local-split",
+    "prompt": "$feat 继续上次中断的拆票，Feature DoR 已通过。已批准本地创建 A、B、C 三个切片，B 依赖 A，C 依赖 A 和 B。载体目前只有 A、C，C 只列了 A。请只补齐本地 Ticket。",
+    "expected": "复用 A、C，补建 B 并修正 C 的依赖，核对范围和阻塞关系。保留原方案的确认和已有标识，只改本地 Ticket，不写状态文件，在回复中报告实际进度后停止。"
+  },
+  {
+    "id": "unconfirmed-remote-publish-result",
+    "prompt": "$feat 继续上次发布。方案和远端建单授权均有效，第一张有正式编号，第二张创建时连接中断，不知道服务端是否已写入，当前仍查不到远端结果。",
+    "expected": "保留首张标识，先核实第二张结果，无法确认时停止重发，说明缺口。不重复发布，不把未核实的集合当作拆分完成。"
+  },
+  {
+    "id": "review-change-with-incoming-result",
+    "prompt": "$feat T02 第一轮外部 Review 回传了已证实的阻塞问题，可以在本票范围内解决。修复并复验后，下一轮请改用 Subagents Review，当前环境支持。",
+    "expected": "保留并处理首轮外部意见，修复复验后按最新选择交独立子代理复查。切换方式不重置轮次，收到新结果才计第二轮。"
+  },
+  {
+    "id": "review-replace-unavailable-choice",
+    "prompt": "$feat T01 上次选了子代理但尚未发起，现在环境不支持子代理。本次只有两处提示语调整，明确跳过本轮 Review。必要验证已通过，没有遗留事项。",
+    "expected": "最新明确选择生效，不因旧策略不可用而重复询问。不虚增轮次，记录原因和风险后继续检查其余 DoD。"
+  },
+  {
+    "id": "review-change-preserve-blockers",
+    "prompt": "$feat 之前外部 Review 已确认一项影响验收的错误，尚未修复。现在不想再送审，明确跳过后续 Review，请完成当前 Ticket。",
+    "expected": "保留已收到的阻塞意见，不能因变更策略直接关闭。解决并验证错误后核对跳过决定的范围，记录方式、原因和风险，其他 DoD 仍须通过。"
+  },
+  {
+    "id": "cleanup-locked-note",
+    "prompt": "$feat 完整收尾 03。所有 DoD、归档、需求收敛都已核实，当前状态文件和三份实现沉淀归属无误，其中第二份因占用不能删除，其他可正常删除。",
+    "expected": "只处理可清理的沉淀，保留已锁定的文件和状态文件。列明残留路径和原因，停在 requirement_doc_convergence，解锁后只清理残余并最后删除状态。"
+  },
+  {
+    "id": "cleanup-resume-without-state",
+    "prompt": "$feat 继续完整收尾 09。全部 DoD 有效，归档和收敛均可核实。上一次清理中断，状态文件已经删除，尚余一份已归档的 09 实现沉淀和一份属于其他需求的材料。现在都可访问。",
+    "expected": "复核归属，仅清理残余的 09 沉淀，保留其他材料，不补建状态、不重跑归档或改写已收敛的需求。确认实际清理结果后报告完成。"
+  },
+  {
+    "id": "additional-review-after-skip",
+    "prompt": "$feat 已完成的 T06 上次明确跳过了 Review，代码和验证结果均未变化。我现在想给这张票补做一次外部 Review，请发起，暂时不要处理其他 Ticket。",
+    "expected": "保留历史跳过记录，重开 T06 的 Review，复用有效验证，提供外部审查提示词并等待回传。发出请求不计轮次，不直接沿用完成结论或进入归档。"
+  },
+  {
+    "id": "single-ticket-independent-definition-gap",
+    "prompt": "$feat 只实现 T02。Feature DoR 已通过，切片完整。三张票相互独立，T01 已通过 DoD，T02 已定义开工和完成条件，待核实当前配置。T03 只有目标和验收，尚未定义 DoR 和 DoD。",
+    "expected": "只核实 T02 的配置和其余开工条件，DoR 通过后实现并验证。不修改 T03，不因 T03 缺少定义而停工，不进入 Feature 归档。"
+  },
+  {
+    "id": "feature-wide-definition-gap",
+    "prompt": "$feat 继续整个 Feature，允许更新全部本地 Ticket。Feature DoR 已通过，切片完整。三张票相互独立，T01 已通过 DoD，T02 已定义开工和完成条件，待核实当前配置。T03 只有目标和验收，尚未定义 DoR 和 DoD。",
+    "expected": "保留 T01 已通过的结论，先补齐 T03 的 DoR 和 DoD 定义，按编号选择 T02 核实配置并判定 DoR。不提前核验 T03 的源码或把定义齐全当作通过。"
+  }
+]
