@@ -224,7 +224,7 @@ flowchart LR
 | 名称 | 一句话用途 |
 | --- | --- |
 | `chinese-markdown` | 约束中文 Markdown 的排版、标题和行内语法 |
-| `node-http-fetch` | 使用 Node.js 内置 `fetch` 调用、测试和验证 HTTP/API |
+| `call-http-api` | 使用 Node.js 内置客户端调用、串联和验证 HTTP 接口，支持生成请求脚本和按字段提取响应 |
 
 # 不同步内容
 

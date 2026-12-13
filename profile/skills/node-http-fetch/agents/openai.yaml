@@ -1,4 +1,0 @@
-interface:
-  display_name: "Node HTTP Fetch"
-  short_description: "用 Node.js 内置 fetch 调用 HTTP/API 接口"
-  default_prompt: "使用 $node-http-fetch 调用并验证 HTTP/API 接口；优先复用内置脚本，副作用请求先确认，敏感数据与结果输出按规则处理。"
