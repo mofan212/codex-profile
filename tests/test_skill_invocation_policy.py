@@ -1,69 +1,87 @@
-"""校验 Skill 的显式触发声明在 SKILL.md 与 agents/openai.yaml 中一致。"""
+"""校验每个 Skill 的元数据和显式触发声明。"""
 
+import re
+import tempfile
 import unittest
 from pathlib import Path
+
+import yaml
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SKILLS_ROOT = REPO_ROOT / "profile" / "skills"
 FRONTMATTER_KEY = "disable-model-invocation"
 POLICY_KEY = "allow_implicit_invocation"
-BOOLEAN_LITERALS = {
-    "true": True, "yes": True, "on": True, "1": True,
-    "false": False, "no": False, "off": False, "0": False,
-}
 
 
-def parse_boolean_literal(raw_value, source):
-    literal = raw_value.strip().strip('"').strip("'").lower()
-    if literal not in BOOLEAN_LITERALS:
-        raise ValueError(f"{source}: 不支持的布尔值 {raw_value.strip()}")
-    return BOOLEAN_LITERALS[literal]
+def read_metadata(path, frontmatter=False):
+    if not path.is_file():
+        raise ValueError(f"缺少 {path}")
+    text = path.read_text(encoding="utf-8-sig")
+    if frontmatter:
+        match = re.match(r"\A---\n(.*?)\n---(?:\n|$)", text, re.DOTALL)
+        if not match or not text[match.end():].strip():
+            raise ValueError(f"{path} 缺少 YAML frontmatter 或正文")
+        text = match.group(1)
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        raise ValueError(f"{path} YAML 格式错误：{exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} 顶层必须为映射")
+    return data
 
 
-def frontmatter_declares_manual_only(skill_file):
-    lines = skill_file.read_text(encoding="utf-8").splitlines()
-    for line in lines[1:]:
-        if line.strip() == "---":
-            return False
-        key, separator, raw_value = line.partition(":")
-        if separator and key.strip() == FRONTMATTER_KEY:
-            return parse_boolean_literal(raw_value, skill_file)
-    return False
+def require_text(mapping, key):
+    value = mapping.get(key) if isinstance(mapping, dict) else None
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{key} 必须是非空字符串")
+    return value
 
 
-def openai_yaml_declares_manual_only(openai_file):
-    in_policy = False
-    for line in openai_file.read_text(encoding="utf-8").splitlines():
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        indent = len(line) - len(line.lstrip())
-        key, separator, raw_value = stripped.partition(":")
-        if indent == 0:
-            in_policy = key.strip() == "policy"
-            continue
-        if in_policy and separator and key.strip() == POLICY_KEY:
-            # allow_implicit_invocation 与显式触发互为反义。
-            return not parse_boolean_literal(raw_value, openai_file)
-    return False
+def validate_skill(directory):
+    meta = read_metadata(directory / "SKILL.md", frontmatter=True)
+    config = read_metadata(directory / "agents" / "openai.yaml")
+    if require_text(meta, "name") != directory.name:
+        raise ValueError("SKILL.md 的 name 与目录名不一致")
+    require_text(meta, "description")
+    for key in ("display_name", "short_description", "default_prompt"):
+        require_text(config.get("interface"), key)
+
+    policy = config.get("policy", {})
+    if not isinstance(policy, dict):
+        raise ValueError("openai.yaml 的 policy 必须为映射")
+    disabled = meta.get(FRONTMATTER_KEY, False)
+    implicit = policy.get(POLICY_KEY, True)
+    if not isinstance(disabled, bool) or not isinstance(implicit, bool):
+        raise ValueError(f"{FRONTMATTER_KEY} 和 {POLICY_KEY} 必须为布尔值")
+    if disabled == implicit:
+        raise ValueError(f"触发策略冲突，{FRONTMATTER_KEY}={disabled}，{POLICY_KEY}={implicit}")
 
 
 def collect_policy_violations(skills_root):
     violations = []
-    for openai_file in sorted(skills_root.glob("*/agents/openai.yaml")):
-        skill_file = openai_file.parent.parent / "SKILL.md"
-        frontmatter_only = frontmatter_declares_manual_only(skill_file)
-        openai_only = openai_yaml_declares_manual_only(openai_file)
-        if frontmatter_only != openai_only:
-            violations.append(
-                f"{skill_file.parent.name}: SKILL.md 显式触发={frontmatter_only}，"
-                f"agents/openai.yaml 显式触发={openai_only}"
-            )
+    for directory in sorted(skills_root.iterdir()):
+        if directory.is_dir():
+            try:
+                validate_skill(directory)
+            except ValueError as exc:
+                violations.append(f"{directory.name}: {exc}")
     return violations
 
 
 class SkillInvocationPolicyTest(unittest.TestCase):
+    def test_missing_openai_yaml_cannot_hide_a_manual_skill(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            skill = root / "manual"
+            skill.mkdir()
+            (skill / "SKILL.md").write_text(
+                "---\nname: manual\ndescription: 手动测试\ndisable-model-invocation: true\n---\n正文",
+                encoding="utf-8",
+            )
+            self.assertIn("openai.yaml", "\n".join(collect_policy_violations(root)))
+
     def test_repository_skills_declare_consistent_invocation_policy(self):
         self.assertEqual(collect_policy_violations(SKILLS_ROOT), [])
 

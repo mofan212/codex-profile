@@ -3,7 +3,9 @@ import argparse
 import json
 import os
 import shutil
+import stat
 import sys
+import tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -83,22 +85,41 @@ def replace_directory(source, target, dry_run):
     if dry_run:
         return
     target.parent.mkdir(parents=True, exist_ok=True)
-    if target.exists() or target.is_symlink():
-        if target.is_symlink() or target.is_file():
-            target.unlink()
-        else:
-            shutil.rmtree(target)
-    shutil.copytree(source, target)
+    work = Path(tempfile.mkdtemp(dir=target.parent, prefix=".profile-"))
+    staged = work / "new"
+    backup = work / "old"
+    try:
+        shutil.copytree(source, staged)
+        if os.path.lexists(target):
+            target.rename(backup)
+        staged.rename(target)
+    except BaseException:
+        try:
+            if os.path.lexists(backup):
+                backup.rename(target)
+        except OSError as exc:
+            raise SystemExit(f"Cannot restore {target}. Backup retained at {backup}") from exc
+        finally:
+            if os.path.lexists(staged):
+                remove_entry(staged)
+        work.rmdir()
+        raise
+
+    # 新版已就位，清理失败不能中断后续安装和清单写入。
+    try:
+        if os.path.lexists(backup):
+            remove_entry(backup)
+        work.rmdir()
+    except OSError as exc:
+        print(f"Warning: installed {target}, but could not finish cleanup in {work}: {exc}", file=sys.stderr)
 
 
 def is_safe_skill_name(name):
     return (
         isinstance(name, str)
-        and name
-        and name not in {".", ".."}
-        and "/" not in name
-        and "\\" not in name
-        and not Path(name).is_absolute()
+        and bool(name)
+        and name == name.rstrip(" .")
+        and not any(char in name for char in "/\\:\0")
     )
 
 
@@ -155,31 +176,57 @@ def write_manifest(manifest_path, skill_names, previous_manifest, dry_run):
         "reference": REFERENCE_URL,
         "skills": sorted(skill_names),
     }
-    with manifest_path.open("w", encoding="utf-8", newline="\n") as file:
-        json.dump(data, file, ensure_ascii=False, indent=2)
-        file.write("\n")
+    with tempfile.TemporaryDirectory(dir=manifest_path.parent, prefix=".profile-") as directory:
+        pending = Path(directory) / manifest_path.name
+        with pending.open("w", encoding="utf-8", newline="\n") as file:
+            json.dump(data, file, ensure_ascii=False, indent=2)
+            file.write("\n")
+        pending.replace(manifest_path)
+
+
+def validate_skills_target(path):
+    # 父目录已解析为真实路径，只允许替换单个 Skill 链接。
+    if os.path.lexists(path) and (path.resolve() != path or not path.is_dir()):
+        raise SystemExit(f"Refusing to use redirected or non-directory skills path: {path}")
+
+
+def retry_readonly_file(func, path, exc_info):
+    error = exc_info[1]
+    if os.name != "nt" or func is not os.unlink or not isinstance(error, PermissionError):
+        raise error
+    # 只修改普通只读文件，避免影响链接指向的内容。
+    info = os.lstat(path)
+    readonly = info.st_file_attributes & stat.FILE_ATTRIBUTE_READONLY
+    if not readonly or not stat.S_ISREG(info.st_mode) or info.st_nlink > 1:
+        raise error
+    os.chmod(path, stat.S_IWRITE)
+    func(path)
+
+
+def remove_entry(path):
+    # lstat 保留链接本身。Windows 目录联接用 rmdir 摘除，不能递归进入。
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode):
+        path.unlink()
+    elif os.name == "nt" and info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        path.rmdir()
+    else:
+        shutil.rmtree(path, onerror=retry_readonly_file)
 
 
 def remove_installed_skill(skill_name, skills_target, dry_run):
     if not is_safe_skill_name(skill_name):
         raise SystemExit(f"Refusing to remove invalid skill name: {skill_name}")
 
-    target = (skills_target / skill_name).resolve()
-    resolved_skills_target = skills_target.resolve()
-    if not is_relative_to(target, resolved_skills_target):
-        raise SystemExit(f"Refusing to remove path outside skills directory: {target}")
-
-    if not target.exists() and not target.is_symlink():
+    target = skills_target / skill_name
+    # 不区分大小写的文件系统上，旧名称可能已指向刚安装的新名称。
+    if not skills_target.is_dir() or skill_name not in os.listdir(skills_target):
         print(f"skip missing removed skill {target}")
         return
 
     print(f"remove removed skill {target}")
-    if dry_run:
-        return
-    if target.is_symlink() or target.is_file():
-        target.unlink()
-    else:
-        shutil.rmtree(target)
+    if not dry_run:
+        remove_entry(target)
 
 
 def main():
@@ -262,6 +309,8 @@ def main():
         for target_home in skills_homes
     }
     skills_targets = [target_home / "skills" for target_home in skills_homes]
+    for target in skills_targets:
+        validate_skills_target(target)
 
     print(
         f"重要提示：真实安装会整体替换 {'、'.join(map(str, skills_targets))} 中的同名 Skill，"
@@ -278,11 +327,11 @@ def main():
 
     for target_home, previous_manifest in previous_manifests.items():
         skills_target = target_home / "skills"
-        for skill_name in sorted(previous_manifest["skills"] - current_skill_names):
-            remove_installed_skill(skill_name, skills_target, args.dry_run)
-
         for skill_dir in skill_dirs:
             replace_directory(skill_dir, skills_target / skill_dir.name, args.dry_run)
+
+        for skill_name in sorted(previous_manifest["skills"] - current_skill_names):
+            remove_installed_skill(skill_name, skills_target, args.dry_run)
 
         write_manifest(target_home / MANIFEST_NAME, current_skill_names, previous_manifest, args.dry_run)
 

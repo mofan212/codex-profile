@@ -7,9 +7,13 @@
 import argparse
 import json
 import os
-import shutil
 import sys
 from pathlib import Path
+
+if __package__:
+    from .install_codex_profile import is_safe_skill_name, remove_installed_skill, validate_skills_target
+else:
+    from install_codex_profile import is_safe_skill_name, remove_installed_skill, validate_skills_target
 
 
 OLD_MANIFEST_NAME = ".codex-profile-install.json"
@@ -56,17 +60,6 @@ def validate_codex_home(codex_home, repo_root):
         raise SystemExit(f"Refusing to clean filesystem root: {codex_home}")
 
 
-def is_safe_skill_name(name):
-    return (
-        isinstance(name, str)
-        and name
-        and name not in {".", ".."}
-        and "/" not in name
-        and "\\" not in name
-        and not Path(name).is_absolute()
-    )
-
-
 def load_old_manifest(manifest_path):
     if not manifest_path.is_file():
         return None
@@ -89,25 +82,6 @@ def load_old_manifest(manifest_path):
         raise SystemExit(f"Invalid skill names in install manifest: {invalid_names}")
 
     return set(skills)
-
-
-def remove_skill(skill_name, skills_target, dry_run):
-    target = (skills_target / skill_name).resolve()
-    resolved_skills_target = skills_target.resolve()
-    if not is_relative_to(target, resolved_skills_target):
-        raise SystemExit(f"Refusing to remove path outside skills directory: {target}")
-
-    if not target.exists() and not target.is_symlink():
-        print(f"skip missing skill {target}")
-        return
-
-    print(f"remove {target}")
-    if dry_run:
-        return
-    if target.is_symlink() or target.is_file():
-        target.unlink()
-    else:
-        shutil.rmtree(target)
 
 
 def main():
@@ -145,6 +119,7 @@ def main():
         print(f"No old manifest found at {manifest_path}, nothing to clean.")
         return
 
+    validate_skills_target(skills_target)
     print(
         f"重要提示：本脚本会删除旧版本 install.py 安装到 {skills_target} 中的 Skill，"
         f"以及旧 manifest 文件 {manifest_path}。请先使用 --dry-run 确认清理范围再执行。"
@@ -153,7 +128,7 @@ def main():
         confirm_cleanup(args.yes)
 
     for skill_name in sorted(skill_names):
-        remove_skill(skill_name, skills_target, args.dry_run)
+        remove_installed_skill(skill_name, skills_target, args.dry_run)
 
     print(f"remove manifest {manifest_path}")
     if not args.dry_run:
