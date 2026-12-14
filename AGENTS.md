@@ -1,59 +1,57 @@
-# 1. 项目定位
+# 1. 项目定位与修改范围
 
-- 当前仓库是 Codex Profile 备份仓库，主要用于保存可迁移的通用全局规则、DSH 全局规则、共享 Skills 和收集的提示词
-- 根目录 `AGENTS.md` 只约束 AI 在当前仓库中的行为，不是要安装到 Codex 全局目录的备份文件
-- 要备份和安装的全局规则是 `profile/global-rules.md`（Codex 与 Antigravity CLI 共用）和 `profile/dsh-global-rules.md`（DSH），自定义 Skill 位于 `profile/skills/`；提示词位于 `prompts/`，不参与安装
+本仓库备份 Codex Profile。用户要求修改规则、Skill、提示词或更新配置时，默认修改仓库源码。
 
-# 2. 默认修改目标
-
-- 用户要求修改通用、Codex 或 Antigravity CLI 全局规则时，默认修改 `profile/global-rules.md`；要求修改 DSH 全局规则时，默认修改 `profile/dsh-global-rules.md`；要求修改、新增或调整 Skill 时，默认修改 `profile/skills/`；要求新增、修改或整理提示词时，默认修改 `prompts/`
-- 用户只说「修改 Skill」「改全局规则」「记提示词」「更新配置」时，先理解为修改当前仓库中的备份源码
-- 只有目标位置互相冲突、用户语义明确指向本机已安装配置目录，或需要修改当前工作区之外的文件时，才先向用户确认
-- 除非用户明确要求安装、同步到本机或修改本机已安装配置目录，否则不要修改 `~/.codex/AGENTS.md`、`~/.gemini/GEMINI.md`、`~/.agents/skills/` 或其他已安装目录
-- 当任务涉及新增、修改、移动、重命名、删除或整理 `prompts/` 下的内容时，实施前读取 `prompts/AGENTS.md`；不涉及 `prompts/` 时跳过
-
-# 3. Skill 编写规则
-
-## 3.1 语言与格式
-
-- 修改 `profile/skills/` 下的 Skill 内容时，`SKILL.md` 的 `description`、正文和 `agents/openai.yaml` 的 `default_prompt`、`short_description` 均优先使用中文，以保证 Skill 在中文语境下稳定触发和执行
-- 如果需要兼容英文触发或跨语言工具链，可以在中文描述基础上补充英文短语，但不得牺牲中文触发准确性
-- `SKILL.md` 的 `description` 和 `agents/openai.yaml` 的 `default_prompt` 必须保持 Agent 中立：描述任务能力、适用场景和触发条件时，不要把执行主体绑定到某个具体 AI Agent 或产品名；当任务对象本身是特定 Agent、产品或配置时，可以提及对应名称，但只能作为任务对象出现
-- `SKILL.md` 的 `description` 使用中文描述触发条件时，优先使用「当...时，使用该 Skill。」句式
-- `agents/openai.yaml` 的 `default_prompt` 应直接描述执行原则、边界和输出要求
-- 修改或新增 Skill 表格时，表头语言按表格职责选择：执行契约、路由、门禁、输出字段和机器字段等结构化表格，优先使用英文短字段，例如 `trigger`、`condition`、`action`、`forbidden`、`skip_when`、`stop_when`、`reference`；解释型、示例型、写作说明、命名说明和面向人类阅读的检查表，优先使用中文表头，例如「章节」「用途」「规则」「正确」「错误」「说明」
-- 不要在同一张表中混用中、英文表头；除非引用外部字段或代码标识，表头本身应保持同一种语言
-- Skill 文档中引用当前 Skill 内真实存在、稳定可定位的文件时，优先使用相对路径链接
-- 文件名模式、待创建路径、命令、环境路径、目标项目中的候选文件名或泛称路径使用反引号
-- 需要说明 Markdown 链接语法时，可以在行内代码或代码块中展示 `[文件名](文件名)`，不要渲染成实际占位链接
-
-## 3.2 结构与设计
-
-- 判断用表格、无序列表还是有序列表时，先看信息结构，不追求全文形式统一。存在多列稳定对应关系或执行契约时用紧凑表格；只有一维规则、速查词表、字段候选、偏好、禁令或单句约束时用短句或无序列表；文本表达「按顺序」「步骤」「优先级」等先后关系时用有序列表。表格会增强契约感，也会增加阅读重量，只有能降低误读、保留对应关系或支撑执行判断时才使用
-- Skill 文档和 `references/` 中不要添加只重复后续标题的目录小节；只有文件较长、章节较多，或目录本身承担读取路由、执行顺序、跳过条件或章节用途说明时，才保留目录。短引用文件优先依靠标题结构导航
-- 优化 Skill 时，不要将缩短篇幅或结构化作为目标，必须优先保证触发准确、执行确定、上下文加载可控
-- Skill 或项目规则涉及是否继续执行时，写清触发条件、暂停范围、处理动作和恢复条件。能自行补齐的前置条件先在授权范围内补齐，需要用户决策时说明影响并询问，不影响执行的差异不阻塞任务。只暂停受影响的动作，继续其他已授权且不受阻的工作
-- 按需读取 `references/` 时，应写清楚读取触发条件、目标文件和跳过条件，不要只写「必要时读取」这类主观描述
-- Skill 中跨文件引用 reference 时，优先只引用目标文件路径，并由被引用文件内部维护具体执行要求；引用应沿执行流程单向展开，跨 flow 跳转必须有明确条件，且不得形成循环引用
-
-## 3.3 校验与保护
-
-- 只在 Skill 自身定位为手动入口，或用户明确要求禁止自动调用时，才在两处同时声明显式触发：`SKILL.md` frontmatter 的 `disable-model-invocation: true` 与 `agents/openai.yaml` 的 `policy.allow_implicit_invocation: false`，且不得只写其一
-- 新增、修改或优化 Skill 后必须检查 `description`、正文语言、`agents/openai.yaml` 的字段完整性与语言规则、引用文件路径、调用策略声明一致性和 `README.md` 同步关系；能运行校验时优先运行校验
-- 新增 Skill 或较大修改既有 Skill 后，须向用户呈现结构质量评审要点；脚本校验不能替代该复核，发现不符合项时必须继续修改并重新检查
-- 在 Windows 中文环境运行 Skill 校验脚本读取中文 Markdown 时，如果遇到默认编码错误，优先使用 UTF-8 模式运行，例如设置 `PYTHONUTF8=1` 后再执行校验；不要把编码报错误判为 Skill 格式错误
-
-# 4. 同步维护规则
-
-| trigger | action |
+| 修改对象 | 默认目标 |
 | --- | --- |
-| 新增、删除或重命名 Skill，或调整其目录结构 | 同步 `README.md` 中受影响的 Skill 列表、路径和安装说明 |
-| 目录变更导致现有脚本无法正确发现、安装或清理 Skill | 调整 `scripts/install_codex_profile.py` 中的相应逻辑 |
-| 维护 `README.md` 中的 Skill 列表 | 按 `README.md` 现有类别归入合适分类，必要时新增类别，不要合并回单一总表 |
-| 修改 Skill 之间的软依赖、切换关系或协作边界 | 同步 `README.md` 中的 Skill 软依赖关系说明 |
-| 新增或修改 feat 工作流的阶段、门禁、依赖、文档边界、实现沉淀规则或目录结构 | 同步 `README.md` 中的 feat 工作流说明、依赖声明和 Skill 列表 |
+| 当前仓库的 AI 行为规则 | 根目录 `AGENTS.md`，仅约束本仓库，不参与安装 |
+| 通用、Codex 或 Antigravity CLI 全局规则 | `profile/global-rules.md` |
+| DSH 全局规则 | `profile/dsh-global-rules.md` |
+| 共享 Skill | `profile/skills/` |
+| 提示词 | `prompts/`，不参与安装 |
 
-## 4.1 重要更新日志
+- 变更 `prompts/` 下的内容前，先读取 `prompts/AGENTS.md`。其他任务跳过
+- 目标位置冲突时，先请用户明确目标。修改工作区外文件前，说明范围和影响并取得授权
+- 仅在用户明确要求安装、同步到本机或直接修改已安装配置时，才更改本机配置。执行安装或清理脚本时遵守下文的二次确认要求
+
+# 2. Skill 编写规则
+
+## 2.1 描述与调用
+
+- `SKILL.md` 的 `description` 和正文、`agents/openai.yaml` 的 `short_description` 和 `default_prompt` 优先使用中文。兼容英文触发时可补充英文短语
+- `description` 写清能力和适用场景。容易误触发或与其他 Skill 混淆时，补充区分条件。手动调用的 Skill 可直接描述用途
+- `default_prompt` 直接说明执行原则、边界和输出要求。`default_prompt` 和 `description` 都应保持 Agent 中立，只有在特定 Agent 或产品本身是任务对象时才提及其名称
+- 仅当 Skill 定位为手动入口或用户明确禁止自动调用时，同时设置 `SKILL.md` frontmatter 的 `disable-model-invocation: true` 和 `agents/openai.yaml` 的 `policy.allow_implicit_invocation: false`
+
+## 2.2 执行与上下文
+
+- 优先保证触发准确、执行步骤明确、上下文按需加载。根据内容选择表达形式，避免重复和不必要的结构化
+- Skill 或项目规则涉及是否继续执行时，写清触发条件、暂停范围、处理动作和恢复条件。能自行补齐的前置条件先在授权范围内补齐，需要用户决策时说明影响并询问，不影响执行的差异不阻塞任务。只暂停受影响的动作，继续其他已授权且不受阻的工作
+- 按需读取 `references/` 时，写清读取条件和目标文件。分支容易混淆时再说明跳过条件。具体规则在对应文件中维护，跨流程跳转须有明确条件，避免循环加载和重复执行
+- 引用 Skill 内已有文件时优先使用相对路径链接。跨章节引用优先使用语义明确的 Markdown 锚点链接，避免依赖章节编号或相对位置（如「第 4 节」「下节」）。相邻内容无需跳转时可直接描述
+- 示例路径、待创建文件和链接语法示例使用代码格式，避免产生失效链接
+
+# 3. 验证
+
+- 按变更影响优先运行仓库已有的相关测试。完整回归在仓库根目录运行 `python -m tests`，需要 Node.js 和 `tests/requirements.txt` 中的 Python 依赖。Windows 下遇到中文解码错误时，先用 Python UTF-8 模式重试
+- 新增或修改 Skill 后，核对描述与正文、`agents/openai.yaml` 字段及语言、调用策略、文件引用和 README 同步情况。可运行 `python -m unittest tests.test_skill_assets tests.test_skill_invocation_policy` 检查元数据、调用策略、链接和 Skill 列表
+- 新增 Skill 或调整触发条件、执行流程、权限边界、协作关系或输出要求时，复核受影响的正常和异常分支、上下文加载范围及跨文件一致性。检查 `tests/skills/` 下的相关用例，按行为变化同步输入与预期
+- 仓库测试会检查 `test-prompts.json` 对应的 Skill 是否存在、用例字段是否完整及 ID 在各自文件内是否唯一，不执行用例中的任务。交付时区分静态检查与实际行为验证，简述关键结果和未验证的风险
+
+# 4. 同步维护
+
+## 4.1 README 与安装脚本
+
+`README.md` 面向用户，项目级 AI 行为规则写在根目录 `AGENTS.md`。除用户明确要求外，仅在以下变化影响说明时更新相应内容。
+
+- 新增、删除、重命名 Skill，或改变主要能力、调用方式、使用入口时，更新 Skill 列表和使用说明。沿用现有分类，必要时新增类别
+- Skill 之间的软依赖、切换关系或协作边界变化时，更新软依赖关系说明
+- `feat` 工作流的阶段、门禁、依赖、文档边界、实现沉淀规则或目录结构变化时，更新受影响的工作流说明、依赖声明和 Skill 列表
+- Skill 目录结构或安装行为变化时，更新受影响的路径、列表和安装说明
+
+目录变化影响 Skill 发现、安装或清理时，同步调整 `scripts/install_codex_profile.py`。
+
+## 4.2 重要更新日志
 
 默认不修改 `CHANGELOG.md`。只有变更符合下表的记录条件，且能明确说明用户在拉取、安装或使用新版本后需要了解什么或采取什么行动时，才记录。实现细节留在 Git 提交历史中。
 
@@ -66,20 +64,14 @@
 - 用无序列表直接写明每项重要变更对用户的影响和必要操作，不拆分为 `变更`、`原因`、`影响` 等字段
 - 日期使用 `> YYYY-MM-DD` 格式，按日期倒序排列。当天已有记录时，追加到当天列表末尾。否则，在维护起始时间说明后插入当天日期和条目
 
-# 5. 文档边界
+# 5. 安装与清理
 
-- `README.md` 面向人类读者，不承载 AI 行为规则；项目级 AI 行为规则写在根目录 `AGENTS.md`
-- 除非用户明确要求，或满足同步维护规则，否则不要修改 `README.md`；需要更新时，只维护其中面向人类读者的事实说明、Skill 列表、依赖关系和安装说明
+- 安装入口为 `install.py`，实现位于 `scripts/install_codex_profile.py`。安装会覆盖目标全局规则，整体替换同名 Skill 目录，不保留目录内的额外文件。各目标只清理自身安装清单中记录、但仓库已移除的 Skill
+- `scripts/cleanup_legacy_codex_skills.py` 仅用于一次性清理旧版安装，删除旧安装清单记录的 Skill 和清单本身
+- 执行前对照 README 的安装说明和脚本实际行为，优先用 `--dry-run` 核对来源和全部目标。自定义目标路径时仍要检查用户主目录下的追加目标。预演无需二次确认
+- 通过上述脚本实际安装到本机或清理已安装内容前，必须向用户说明本次覆盖、替换和删除的具体范围，获得二次确认后再传入 `--yes` 执行
 
-# 6. 安装脚本边界
-
-- 根目录 `install.py` 是全局规则与共享 Skills 安装入口，实际实现位于 `scripts/install_codex_profile.py`；真实安装只在 Codex 目标目录已存在时，把 `profile/global-rules.md` 覆盖写入该目录的 `AGENTS.md`。目标目录默认为 `~/.codex`，使用 `--codex-home` 指定时也必须已存在，否则跳过。共享 Skills 仍整体替换 `~/.agents/skills/` 中的同名 Skill 目录，不做合并，也不保留其中的额外文件
-- 用户主目录下存在 `.gemini` 目录时，将 `profile/global-rules.md` 覆盖写入 `~/.gemini/GEMINI.md`；存在 `.dsh` 目录时，规则来源是 `profile/dsh-global-rules.md`，同样写入 `~/.dsh/AGENTS.md`；存在 `.workbuddy` 目录时，追加同步 `~/.workbuddy/skills/`。各条件独立判断，目录不存在则跳过，追加目标不受 `--codex-home`、`--agents-home` 影响。WorkBuddy 与 `.agents` 使用相同的 Skill 替换和清理逻辑，分别维护安装清单，仅清理各自清单记录、但仓库已删除的 Skill
-- `scripts/cleanup_legacy_codex_skills.py` 是一次性清理脚本，会删除旧版本安装到 `~/.codex/skills/` 的 Skill 和旧 manifest，清理完成后无需再运行
-- 如果由 AI 执行上述脚本写入本机已安装目录，必须先向用户说明对应覆盖或删除规则，并获得用户二次确认；使用 `--dry-run` 预演不需要二次确认。真实执行默认要求终端交互确认，AI 获得二次确认后应传入 `--yes` 执行
-- 验证安装行为时优先运行 `--dry-run`，确认来源和目标路径正确后再考虑真实安装
-
-# 7. Git 提交信息规则
+# 6. Git 提交信息规则
 
 为当前仓库生成 Git commit message 时，使用 `<scope>: <中文变更摘要>` 格式，并按主要变更对象选择 `scope`。
 
