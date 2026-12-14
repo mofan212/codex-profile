@@ -1,6 +1,6 @@
 # 1. 包命名规则
 
-包路径用于表达归属、模块、业务域和职责：
+沿用已有包前缀和模块层级。下面的结构仅作示例，按稳定业务边界选择必要的层级，避免为单个类或临时需求新增深层包。
 
 ```text
 com.company.project.module.domain.responsibility
@@ -42,11 +42,11 @@ com.company.project.module.domain.responsibility
 - `constant`：常量
 - `enums`：枚举
 - `exception`：异常
-- `helper`：辅助协作者职责包；不要在包名规则中展开类后缀边界
+- `helper`：辅助协作者
 - `util`：无状态工具方法
 - `support`：某个更具体父包下的内部支撑类
 
-选择职责包时按类的角色归类，而不是只按「谁在调用」归类。比如 `handler` / `executor` 包主要放具体处理器或执行器；可复用辅助协作者优先放到项目已有 `helper`、`service` 或 `component` 包。只有确实是某个包内私有实现细节时，才把辅助类留在调用方所在包。
+选择职责包时优先按类自身的角色归类。比如 `handler` / `executor` 包主要放具体处理器或执行器；可复用辅助协作者优先放到项目已有 `helper`、`service` 或 `component` 包。只有确实是某个包内私有实现细节时，才把辅助类留在调用方所在包。
 
 当某个职责包变大时，继续按业务对象、业务场景或稳定子域拆分：
 
@@ -57,12 +57,3 @@ handler.inventory
 handler.notification
 handler.notification.support
 ```
-
-# 3. 包路径检查
-
-最终确定包路径前，检查以下事项：
-
-- 包路径是否表达了模块、业务域和职责
-- 是否复用了仓库已有前缀和模块层级
-- 是否为了一个类新增了过深包层级
-- 新增层级是否表达稳定边界，而不是临时需求名

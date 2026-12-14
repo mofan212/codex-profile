@@ -1,4 +1,4 @@
 interface:
   display_name: "HTTP 接口调用与验证"
-  short_description: "调用和调试 HTTP 接口，支持认证、串联请求与业务结果校验"
-  default_prompt: "使用 $call-http-api 在授权范围内调用并验证 HTTP 接口，请求前选好必要的非敏感字段，复核摘要后分别报告 HTTP 状态和业务结果。"
+  short_description: "调用、串联和验证 HTTP 接口，生成可复用的请求脚本"
+  default_prompt: "使用 $call-http-api 处理 HTTP 请求。只生成脚本时不发送请求。执行前核实业务影响和授权，选择必要的非敏感字段。复核脱敏摘要，分别报告 HTTP 状态和业务结果，不自动重试有副作用的操作。"

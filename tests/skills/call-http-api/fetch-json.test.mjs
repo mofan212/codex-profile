@@ -53,6 +53,21 @@ test("原样发送 JSON，保留请求头和响应中的长整数，专用 Cooki
   });
 });
 
+test("模块请求头保留字符串 ID，拒绝不安全的数值且不重复发送", async t => {
+  const id = "9223372036854775807";
+  const received = [];
+  const url = await serve(t, (req, res) => {
+    received.push(req.headers["x-id"]);
+    res.end('{"code":0}');
+  });
+  const call = value => requestJson({ url, method: "GET", headers: { "X-ID": value } });
+  await assert.rejects(call(Number(id)), { code: "INVALID_HEADERS", requestState: "not-started" });
+  const result = await call(id);
+  assert.throws(() => summarizeResult(result, []), { code: "INVALID_FIELDS" });
+  assert.equal(summarizeResult(result, ["code"]).response.code, 0);
+  assert.deepEqual(received, [id]);
+});
+
 test("旧运行时也保留长整数，不改写字符串内的数字和小数", async t => {
   const url = await serve(t, (_, res) => res.end('{"id":9223372036854775807,"note":"\\"9223372036854775807\\"","n":1.2e-4}'));
   const parse = JSON.parse;
@@ -74,7 +89,8 @@ test("命令行在发送前指出错误参数，错误信息不含输入原文",
     ["REQUEST_COOKIE", secret + "\x01", "INVALID_COOKIE"],
     ["REQUEST_TIMEOUT_MS", "0", "INVALID_TIMEOUT"],
     ["RESPONSE_FIELDS", secret, "INVALID_JSON_ENV"],
-    ["RESPONSE_FIELDS", '["a..b"]', "INVALID_FIELDS"],
+    ...['"code"', "null", "[]", "[null]", '["a..b"]', '["a.  .b"]', "[9223372036854775807]"]
+      .map(value => ["RESPONSE_FIELDS", value, "INVALID_FIELDS"]),
   ]) {
     const error = await cli({ REQUEST_URL: url, REQUEST_METHOD: "POST", [field]: value });
     assert.equal(error.requestState, "not-started");
@@ -158,7 +174,9 @@ test("默认不输出正文或自定义状态，403 仍可提取业务字段，�
     res.end(req.url === "/" ? JSON.stringify({ code: "DENIED", token: secret }) : secret);
   });
   const env = { REQUEST_URL: url, REQUEST_METHOD: "GET" };
-  assert.deepEqual(await cli(env), { httpStatus: 403, httpStatusText: "Forbidden", response: { type: "json" } });
+  const expected = { httpStatus: 403, httpStatusText: "Forbidden", response: { type: "json" } };
+  assert.deepEqual(await cli(env), expected);
+  assert.deepEqual(await cli({ ...env, RESPONSE_FIELDS: "" }), expected);
   const selected = await cli({ ...env, RESPONSE_FIELDS: '["code","token"]' });
   assert.deepEqual(selected.response, { code: "DENIED", token: "<redacted>" });
   const raw = await cli({ ...env, REQUEST_URL: url + "/raw", RESPONSE_FIELDS: '["code"]' });
@@ -166,6 +184,22 @@ test("默认不输出正文或自定义状态，403 仍可提取业务字段，�
   for (const response of [secret, [secret], 123, null]) {
     assert.deepEqual(summarizeResult({ httpStatus: 200, response }).response, { type: "json" });
   }
+});
+
+test("模块只接受非空路径数组，非法路径不回显输入或误报请求未发送", () => {
+  const result = { httpStatus: 200, response: { code: 0 } };
+  for (const fields of ["code", null, {}, [], [null], [42], [""], ["   "], ["a..b"], [".a"], ["a."],
+    ["code", secret + ".   .id"], Array(1)]) {
+    assert.throws(() => summarizeResult(result, fields), error => {
+      assert.equal(error.code, "INVALID_FIELDS");
+      assert.notEqual(error.requestState, "not-started");
+      assert.ok(!String(error).includes(secret));
+      return true;
+    });
+  }
+  assert.throws(() => summarizeResult({ httpStatus: 204, nonJson: true }, "code"), { code: "INVALID_FIELDS" });
+  assert.deepEqual(summarizeResult(result).response, { type: "json" });
+  assert.equal(summarizeResult(result, ["code"]).response.code, 0);
 });
 
 test("只读选中路径，保留零值、空值和 token 用量，忽略原型属性", () => {

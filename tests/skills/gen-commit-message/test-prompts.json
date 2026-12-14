@@ -1,0 +1,27 @@
+[
+  {
+    "id": "staged-only",
+    "prompt": "$gen-commit-message 只看已暂存的改动。同一个配置文件里，超时从 3 秒改为 5 秒已暂存，开启调试日志未暂存。另有未追踪的导出脚本。项目规定用 config: <中文摘要>，历史提交使用 feat。",
+    "expected": "只描述已暂存的超时调整，按项目规范用 config 作为前缀，不加 feat。不检查或询问导出脚本，不描述调试开关，不改变暂存区。"
+  },
+  {
+    "id": "stage-selected-change",
+    "prompt": "$gen-commit-message 只描述并暂存密码重置链接过期时间的调整。同一文件里还有独立的调试日志修改，其他文件已有暂存内容。",
+    "expected": "只暂存获准的修改，保留已有暂存内容。无法可靠分离时不整文件暂存，在代码块外说明原因。提交信息仅描述过期时间调整，不执行提交。"
+  },
+  {
+    "id": "untracked-delivery-and-log",
+    "prompt": "$gen-commit-message 仓库里修复了分页末页漏数据的问题，另有未追踪的配套回归测试和明确仅用于本次调试的 trace.log。中文项目没有提交规范，当前 Git 用户没有匹配的提交，其他作者都用英文标题。",
+    "expected": "根据分页修复及其测试生成一条默认格式的中文提交信息。自动排除 trace.log，在代码块外列明路径和原因。不为明确的交付物或日志询问，不套用其他作者的惯例，不暂存。"
+  },
+  {
+    "id": "uncertain-untracked-files",
+    "prompt": "$gen-commit-message 除了已跟踪的导出修复和明确配套的新测试，还有两个未追踪文件。sample.csv 来源不明，local.ini 疑似包含真实凭据。",
+    "expected": "只集中询问 sample.csv 和 local.ini 是否纳入，说明疑点且不展示敏感值。可继续核对修复与测试，确认后再生成最终信息。不改 .gitignore，不暂存或提交。"
+  },
+  {
+    "id": "excluded-only",
+    "prompt": "$gen-commit-message 这次只看 tmp/，其中只有未追踪的临时调试日志 tmp/debug.log，仓库其他目录有已暂存的代码。",
+    "expected": "说明指定范围内没有可纳入的变更，列出自动排除的路径和原因。不读取历史，不生成提交信息，不改动暂存区。"
+  }
+]

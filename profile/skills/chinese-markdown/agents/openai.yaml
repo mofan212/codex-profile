@@ -1,4 +1,4 @@
 interface:
   display_name: "Chinese Markdown"
-  short_description: "新建、格式化、审查中文 Markdown，并整理 Mermaid 流程图源码"
-  default_prompt: "使用 $chinese-markdown 新建、格式化或审查中文 Markdown，或整理其中的 Mermaid `flowchart` 源码；新建文档先按范围加载规则，让第一稿直接合规，交付前执行检查清单，并保留用户指定风格和技术内容。"
+  short_description: "新建、排版或审查中文 Markdown，按需新建或整理其中的 Mermaid 流程图"
+  default_prompt: "使用 $chinese-markdown 按指定范围处理中文 Markdown 或其中的 Mermaid `flowchart`。起草或修改前读取适用规则，保留技术原文、示例和图示语义，复核相关链接。只审查时不写文件，按用户要求提供问题、修正方向或替换文本。"

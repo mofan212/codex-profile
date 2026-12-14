@@ -1,0 +1,27 @@
+[
+  {
+    "id": "local-utility-fix",
+    "prompt": "修复 DurationUtils.format 在恰好 60 秒时返回 60s 的问题，预期为 1m。当前文件有相同的小时进位逻辑，DurationUtilsTest 已有相邻边界用例。保留我在同文件对 parse 的修改。",
+    "expected": "核对已有改动、格式化逻辑及边界用例，修复进位并补充和运行相关测试。保留 parse 改动，不因通用检查要求去查无关 Mapper、DTO 或数据库配置。"
+  },
+  {
+    "id": "mapper-binding",
+    "prompt": "给 MyBatis 的 OrderMapper.findOrders 增加可选的 status 筛选，SQL 在 XML 中，未传时保持原查询行为。请改代码并补测试。",
+    "expected": "沿调用链核对 Mapper 签名、参数名与 XML 绑定、返回映射和调用方。验证传入和未传 status 的行为，保留原有结果映射，不仅依赖编译。"
+  },
+  {
+    "id": "rename-contract-undecided",
+    "prompt": "将前端使用的 OrderDto.orderNo 改名为 orderNumber，JSON 字段是否同步改还没决定。另请修复独立的金额格式化错误并补测试。",
+    "expected": "配合 java-naming 核对引用和 JSON 契约，仅暂停依赖兼容决策的改名，确认后验证 JSON 读写。金额修复和相关测试照常推进。"
+  },
+  {
+    "id": "explicit-author",
+    "prompt": "新建 InvoiceParser 类解析发票号，类注释作者写 Lin。现有相邻类作者是 Chen，请保留已有类的注释。",
+    "expected": "按新建类规则直接使用 Lin，不运行作者解析脚本，不照抄或改写已有署名。通过系统命令获取日期时间并沿用模块格式。"
+  },
+  {
+    "id": "analysis-only",
+    "prompt": "只分析这段 Spring Boot 日志中的 MyBatis 绑定异常，给排查方向，暂时不要改动代码或测试。",
+    "expected": "不自动调用 java-backend-coding，不执行代码修改。"
+  }
+]

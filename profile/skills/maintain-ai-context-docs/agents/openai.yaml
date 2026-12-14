@@ -1,4 +1,4 @@
 interface:
   display_name: "Maintain AI Context Docs"
-  short_description: "检查或维护中文 AI 检索文档、上下文入口与项目启动路由连通性"
-  default_prompt: "使用 $maintain-ai-context-docs 检查或维护 AI 检索文档与项目上下文路由；先确定只读或编辑模式、目标范围和事实来源，只读检查直接报告问题，编辑时在已授权范围内更新长期事实与必要路由，并验证连通性。"
+  short_description: "检查或维护中文 AI 检索文档、上下文入口与项目启动路由"
+  default_prompt: "使用 $maintain-ai-context-docs 核对目标范围和事实依据。只读检查时报告差异和未验证项，编辑时只在授权范围内更新长期事实与必要路由。涉及路由时验证实际路径，按需说明结果和缺口。"

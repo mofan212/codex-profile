@@ -1,4 +1,4 @@
 interface:
   display_name: "Java Naming"
-  short_description: "为 Java 后端包、类、方法、字段、变量与常量提供命名建议"
-  default_prompt: "按 $java-naming 的规则设计、评审或调整 Java 后端命名。先核对职责、本地风格和契约影响，改名范围或兼容策略存在关键歧义时先确认。独立命名时给出建议和理由，编码协作时直接应用结论。"
+  short_description: "设计、评审和调整 Java 后端命名"
+  default_prompt: "使用 $java-naming 按对象职责、用户要求和项目约定选择名称。独立命名或评审时给出建议和理由。实际改名时核对引用与兼容性，只在关键边界无法确定时询问。编码协作时直接应用结论。"

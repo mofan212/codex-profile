@@ -3,11 +3,11 @@ import json
 import re
 import subprocess
 import sys
-from collections import Counter, defaultdict
+from collections import defaultdict
 
 
-AUTHOR_RE = re.compile(r"@author\s+([^\r\n*]+)")
-COMMIT_BATCH_SIZES = (30, 20, 20, 30, 50, 50)
+AUTHOR_RE = re.compile(r"@author[ \t]+([^\r\n*]+)")
+COMMIT_LIMIT = 200
 
 
 def git(repo, *args):
@@ -67,10 +67,13 @@ def git_blob_texts(repo, refs):
     return texts
 
 
-def current_user_java_additions(repo, identity, user_email, user_name, offset, limit):
-    log = git(repo, "log", "--all", f"--author={identity}", f"--skip={offset}", f"--max-count={limit}",
-              "--diff-filter=A", "--name-only",
-              "--format=@@%H%x00%an%x00%ae", "--", "*.java")
+def current_user_java_additions(repo, user_email, user_name):
+    identity = user_email or user_name
+    if not identity:
+        return []
+    log = git(repo, "-c", "core.quotePath=false", "log", "--all", "--fixed-strings",
+              f"--author={identity}", f"--max-count={COMMIT_LIMIT}", "--diff-filter=A",
+              "--name-only", "--format=@@%H%x00%an%x00%ae", "--", "*.java")
     commit = None
     candidates = []
     seen_files = set()
@@ -100,30 +103,28 @@ def resolve(repo):
 
     user_name = git(root, "config", "--get", "user.name")
     user_email = git(root, "config", "--get", "user.email")
-    identity = user_email or user_name
+    candidates = current_user_java_additions(root, user_email, user_name)
+    by_commit = defaultdict(dict)
+    for (commit, path), text in git_blob_texts(root, candidates).items():
+        for match in AUTHOR_RE.finditer(text):
+            author = match.group(1).strip()
+            if author:
+                by_commit[commit].setdefault(author, path)
 
-    offset = 0
-    for limit in (COMMIT_BATCH_SIZES if identity else []):
-        candidates = current_user_java_additions(root, identity, user_email, user_name, offset, limit)
-        offset += limit
-        counts = Counter()
-        evidence = defaultdict(list)
-        first_seen = {}
+    # 每次提交最多计一票，同次提交出现不同署名时无法归属。
+    evidence = defaultdict(list)
+    for commit, authors in by_commit.items():
+        if len(authors) == 1:
+            author, path = next(iter(authors.items()))
+            evidence[author].append({"path": path, "commit": commit})
 
-        for (commit, line), text in git_blob_texts(root, candidates).items():
-            match = AUTHOR_RE.search(text)
-            if match:
-                author = match.group(1).strip()
-                counts[author] += 1
-                first_seen.setdefault(author, len(first_seen))
-                evidence[author].append({"path": line, "commit": commit})
-
-        if counts:
-            author = max(counts, key=lambda item: (counts[item], -first_seen[item]))
+    votes = sum(len(records) for records in evidence.values())
+    for author, records in evidence.items():
+        if len(records) >= 2 and len(records) * 2 > votes:
             return {
                 "author": author,
                 "source": "current-user-added-java-files",
-                "evidence": evidence[author][:5],
+                "evidence": records[:5],
                 "repo": root,
             }
 

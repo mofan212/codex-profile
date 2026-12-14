@@ -67,11 +67,34 @@ function selectField(value, field, secrets) {
   return containsCredential(value, secrets) ? "<redacted>" : value;
 }
 
+function validFields(fields) {
+  if (fields === undefined) return true;
+  if (!Array.isArray(fields) || fields.length === 0) return false;
+  for (const field of fields) {
+    if (typeof field !== "string" || field.split(".").some(part => !part.trim())) return false;
+  }
+  return true;
+}
+
+function parseFields(text) {
+  if (!text) return;
+  let fields;
+  try {
+    // 路径必须原本就是字符串，不能把长整数自动转成合法路径。
+    fields = JSON.parse(text);
+  } catch {
+    invalid("RESPONSE_FIELDS", "INVALID_JSON_ENV");
+  }
+  if (!validFields(fields)) invalid("RESPONSE_FIELDS", "INVALID_FIELDS");
+  return fields;
+}
+
 export function summarizeResult(result, fields) {
+  if (!validFields(fields)) throw Object.assign(new TypeError("fields: INVALID_FIELDS"), { code: "INVALID_FIELDS" });
   const { httpStatus } = result;
   const status = { httpStatus, httpStatusText: STATUS_CODES[httpStatus] ?? "" };
   if (result.nonJson) return { ...status, response: result.response };
-  if (!fields?.length) return { ...status, response: { type: "json" } };
+  if (fields === undefined) return { ...status, response: { type: "json" } };
 
   const secrets = credentials.get(result) ?? [];
   const summary = { ...status, response: Object.create(null), missingFields: [] };
@@ -176,11 +199,7 @@ export async function requestJson({ url, method, headers = {}, cookie, body, tim
 if (import.meta.main ?? (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)) {
   const env = process.env;
   try {
-    const fields = env.RESPONSE_FIELDS && parseJson(env.RESPONSE_FIELDS, "RESPONSE_FIELDS");
-    if (env.RESPONSE_FIELDS && (!Array.isArray(fields) || !fields.length ||
-        !fields.every(f => typeof f === "string" && f.split(".").every(part => part.trim())))) {
-      invalid("RESPONSE_FIELDS", "INVALID_FIELDS");
-    }
+    const fields = parseFields(env.RESPONSE_FIELDS);
     const result = await requestJson({
       url: env.REQUEST_URL, method: env.REQUEST_METHOD, cookie: env.REQUEST_COOKIE,
       headers: parseJson(env.REQUEST_HEADERS || "{}", "REQUEST_HEADERS"),

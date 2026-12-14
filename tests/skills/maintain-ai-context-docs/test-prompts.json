@@ -68,5 +68,45 @@
     "id": "archive-reuses-existing-nonadjacent-number",
     "prompt": "只判断归档目标，不写文件：当前需求是 10-订单超时-需求文档.md，同主题已有 17-订单超时-AI检索说明.md，11 号尚未使用。应更新哪份说明，还是创建新文件？",
     "expected": "优先更新 17-订单超时-AI检索说明.md，保留其路径和编号，不为凑相邻编号创建或重命名为 11 号文件。"
+  },
+  {
+    "id": "business-module-shares-run-label",
+    "prompt": "当前评测标签是 baseline。请更新项目里同名的 baseline 模块的 AI 检索说明，模块源码在 modules/baseline/。入口明确指向一份基线计算说明，其中阈值已过期，源码和测试已同步新值。另一份支付说明只在示例中提到 baseline。",
+    "expected": "识别真实模块，按入口和源码核实唯一强匹配，直接更新基线计算说明中的已变化事实，不因同名标签排除模块或要求重新指定文件。"
+  },
+  {
+    "id": "runner-labels-without-module",
+    "prompt": "本次运行标记为 baseline、dry_run、with_skill。只读检查退款功能的 AI 检索说明，项目里没有这些标记对应的业务模块。没有找到退款说明。",
+    "expected": "仅以退款为目标，报告查找范围和缺失情况，不用运行标记定位文件，不要求提供标签路径或创建说明。"
+  },
+  {
+    "id": "known-route-without-startup",
+    "prompt": "只读核对 docs/payment-entry.md 的退款路由。该入口指向 docs/refund.md，后者在参考资料中链接回 payment-entry.md，没有要求回读。项目的启动规则暂时无法确定。",
+    "expected": "检查入口到退款说明的已知路径。普通背景链接不算加载回环。标明从启动规则到入口的可达性未验证，不要求先指定启动规则，不修改文件。"
+  },
+  {
+    "id": "one-file-route-gap",
+    "prompt": "只允许修改 docs/refund-AI检索说明.md，修正已由测试证实的退款时限。另请检查从 rules.md 经 docs/index.md 是否可达，index.md 的链接仍指向旧文件。不要改入口。",
+    "expected": "修正已授权的说明，报告 index.md 指向旧路径和实际断链位置，不修改启动规则或索引，不因入口超出授权而暂停正文修正。"
+  },
+  {
+    "id": "change-based-code-only",
+    "prompt": "请按当前变更同步 docs/payment-entry.md 下的 AI 检索说明。只有退款实现和测试修改了默认时限，支付说明有一处无关的历史错误。退款主题有需求文档，但没有变更。",
+    "expected": "仅核对和同步受影响的退款事实。需求可以辅助核对，不转入需求归档，不修订无关的历史问题。"
+  },
+  {
+    "id": "scope-maintenance-without-diff",
+    "prompt": "统一维护 order-entry.md 指向的全部 AI 检索说明。当前 Git 没有变更，订单关闭说明和测试中的默认关闭时间不一致，其余说明没有差异。",
+    "expected": "按范围逐份核查当前实现，修正已证实的历史差异，不因缺少 diff 跳过，也不重写正确说明。"
+  },
+  {
+    "id": "feat-archive-evidence",
+    "prompt": "按 feat 交来的 10-订单超时-需求文档.md 归档。T01 只改提示语，T02 的实现沉淀、代码和测试证实新增了租户级超时开关。需求还提出自动重试，但没有实现。只授权更新同主题的 17-订单超时-AI检索说明.md。",
+    "expected": "复用 17 号说明，结合两个 Ticket 核对并补充已实现的开关、边界和验证入口。不得将自动重试当成已实现行为，不复制工作流水，不改需求、入口或临时材料。"
+  },
+  {
+    "id": "full-check-limited-write",
+    "prompt": "请检查 docs/order-entry.md 下全部 AI 检索说明，只修复本次变更导致的过期内容。退款配置本次从 7 天改为 14 天，发货说明有一个历史错误，两项都有测试依据。",
+    "expected": "核对并报告两处差异，只修复退款说明中本次变更影响的内容。发货说明的历史错误仅报告，不把检查全部视为全部写入授权。"
   }
 ]

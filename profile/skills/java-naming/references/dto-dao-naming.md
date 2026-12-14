@@ -1,24 +1,14 @@
-# 1. Dto 命名边界
+# 对象后缀
 
-| suffix | use_when | examples | forbidden |
-| --- | --- | --- | --- |
-| `Dto` | 接口请求、接口响应、跨层调用或消息载荷等数据传输对象 | `OrderRequestDto`、`OrderResponseDto`、`PaymentCallbackDto` | 领域实体、数据库实体或承载业务行为的对象 |
+按对象承担的职责判断，区分传输的数据、持久化的实体和执行数据访问的协作者。
 
-# 2. Dao 命名边界
+| 后缀 | 适用职责 | 示例 |
+| --- | --- | --- |
+| `Dto` | 在接口、消息或跨层调用边界传输数据 | `OrderRequestDto`、`OrderResponseDto`、`PaymentCallbackDto` |
+| `Dao` | 直接通过 MyBatis、JPA、`JdbcTemplate` 等访问数据库 | `OrderDao`、`PaymentRecordDao` |
 
-| suffix | use_when | examples | forbidden |
-| --- | --- | --- | --- |
-| `Dao` | 直接封装数据库访问的持久层协作者，例如直接使用 MyBatis、JPA、`JdbcTemplate` 执行实体查询、保存、更新或删除 | `OrderDao`、`PaymentRecordDao`、`UserAccountDao` | 普通业务服务，或只是协调多个持久层调用的流程编排类 |
+普通方法参数、领域对象和数据库实体不因承载数据就加 `Dto`。仅编排多个数据访问调用的业务服务不加 `Dao`。
 
-# 3. 其他对象后缀
+职责明确时可使用 `Dto` 或 `Dao`。项目已有 `DTO`、`DAO`、`Mapper` 等约定时沿用对应写法。
 
-不要默认引入 `VO`、`DO`、`PO`、`BO`、`POJO` 等其他对象后缀命名体系，除非用户特别说明，或仓库里已经存在这类名称且需要兼容。
-
-# 4. Dto 和 Dao 检查
-
-| check_item | pass_condition |
-| --- | --- |
-| `Dto` 边界 | 目标对象只是数据传输对象 |
-| `Dao` 边界 | 目标对象直接访问数据库 |
-| 兼容后缀 | 只有仓库既有约定要求时才兼容其他对象后缀 |
-| 误用排除 | 普通参数对象、领域对象或流程编排类没有被命名为 `Dto` 或 `Dao` |
+`VO`、`DO`、`PO`、`BO`、`POJO` 等后缀仅在用户明确指定或项目已有相应约定时使用，限于约定范围。仅询问是否采用时，结合对象职责和现有命名给出建议，不据此迁移已有类型。

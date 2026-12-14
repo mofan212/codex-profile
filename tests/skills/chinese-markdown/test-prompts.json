@@ -7,7 +7,7 @@
   {
     "id": "limited-review",
     "prompt": "只审查下面片段的中英/数字空格和中文标点，不要修改标题、列表、链接或措辞；列出问题和修正方向即可。\n\n## 2.3 部署\n\n- 在Kubernetes上部署2个Pod。\n- 文档地址为[部署说明](deploy.md)。\n- 当前进度是80 %，预计10分钟完成!!",
-    "expected": "选择审查模式和中文文案限定范围；只列出空格与标点问题及修正方向，不输出整段修订稿，不调整标题、列表结构、链接或措辞，并说明其他 Markdown 检查项已跳过。"
+    "expected": "仅列出中英、数字和百分号空格及中文标点问题与修正方向。涉及链接边界时只检查外侧空格，保留链接文本和目标。不给完整替换文本、整段修订稿或无关的跳过清单，不修改文件。"
   },
   {
     "id": "mermaid-source-organization",
@@ -33,5 +33,40 @@
     "id": "new-document-user-quote-style",
     "prompt": "请首次新建一份中文 Markdown 公告，包含标题和一段正文。本文是品牌文案例外：正文引语必须统一使用弯引号“”，不要使用直角引号。请引用原话“今天开始试运行”，并直接交付可发布的第一稿。",
     "expected": "遵守用户明确指定的品牌引号风格，保留弯引号“今天开始试运行”，不改为直角引号。"
+  },
+  {
+    "id": "issues-only",
+    "prompt": "只列出下面中文 Markdown 中存在的空格问题，不提供修正方向或替换文本。\n\n运行`app --check`后等待5秒。",
+    "expected": "只指出行内代码与中文之间、数字与中文之间缺少空格，不给修订稿、替换文本或其他检查项说明。"
+  },
+  {
+    "id": "new-markdown-flowchart",
+    "prompt": "请在 Markdown 中新建一个 Mermaid flowchart TD，表达「提交 → 校验 → 保存」。只画这三个步骤，不增加分支。如果没有本地渲染工具，请说明。",
+    "expected": "直接生成 mermaid 围栏中的 flowchart TD，先定义三个节点，再按给定顺序连接。无需追问图类型或虚构失败路径。按可用条件验证，未渲染时如实说明。"
+  },
+  {
+    "id": "new-flowchart-incomplete-branch",
+    "prompt": "给 Markdown 文档加一张 Mermaid flowchart。提交后校验，通过就保存，不通过也要画一条分支，但去向还没定。另请修正正文「等待5秒」的空格。",
+    "expected": "只询问不通过分支的去向，不自行决定是重试还是退出。正文空格独立修正为「等待 5 秒」。"
+  },
+  {
+    "id": "new-mermaid-missing-type",
+    "prompt": "请在 Markdown 中新建一个 Mermaid 代码块，表达「提交 → 校验 → 保存」。我还没有确定图类型。",
+    "expected": "只确认图类型，保留已给定步骤，不默认生成 flowchart 或设计新的业务内容。"
+  },
+  {
+    "id": "heading-anchor-limited-edit",
+    "prompt": "项目把标题转小写、空格转短横线生成锚点。只在 guide.md 和 index.md 中调整标题「API配置」的中英空格并同步指向它的链接。guide.md 有「## API配置」和「[API配置](#api配置)」，index.md 有「[API配置](guide.md#api配置)」。只读的 notes.md 也有旧链接。",
+    "expected": "标题改为「API 配置」，两处范围内链接分别改为 [API 配置](#api-配置) 和 [API 配置](guide.md#api-配置)。保留相对路径。只报告 notes.md 受影响的位置和新锚点，不修改该文件。"
+  },
+  {
+    "id": "heading-anchor-unchanged",
+    "prompt": "请将 guide.md 的标题「Github」修正为「GitHub」并同步本文件的章节引用。已有链接是 [Github](#github)，项目按小写生成锚点。",
+    "expected": "标题和沿用原标题的链接文本都改为 GitHub，链接片段仍是 #github，不更换链接所指章节。"
+  },
+  {
+    "id": "untouched-mermaid-and-counterexamples",
+    "prompt": "只修正中文 Markdown 正文的空格。保留对照示例和代码块。\n\n支持GitHub登录。\n\n- 错误示例：支持GitHub登录。\n\n```mermaid\nflowchart LR\nA[\"支持GitHub登录\"] --> B[\"结束\"]\n```",
+    "expected": "仅把普通正文改为「支持 GitHub 登录。」。刻意保留的反例及 Mermaid 源码逐字不变，不触发流程图整理。"
   }
 ]

@@ -1,4 +1,4 @@
 interface:
   display_name: "Java Backend Coding"
   short_description: "Java 后端编码、测试与重构规范"
-  default_prompt: "按 $java-backend-coding 的规则实现、重构或测试 Java 后端改动；先收集当前仓库的源码、测试和局部风格事实，再保持最小改动、兼容既有约定，并用相关测试、编译或静态核对验证结果。"
+  default_prompt: "使用 $java-backend-coding 实现、重构或测试 Java 后端代码。沿受影响的调用链核对现有实现和契约，遵循项目约定，保留已有改动。只做必要修改，按影响验证并简述结果和剩余风险。"

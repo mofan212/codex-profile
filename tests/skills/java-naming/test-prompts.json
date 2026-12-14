@@ -1,0 +1,47 @@
+[
+  {
+    "id": "exists-by-order-no",
+    "prompt": "Java 的 OrderRepository 要按订单号判断订单是否存在，返回 boolean。只给一个推荐方法名。",
+    "expected": "直接给出 existsByOrderNo。按查询语义选择动词，无需询问实现细节、加载类名指南或输出评审模板。"
+  },
+  {
+    "id": "query-miss-contract",
+    "prompt": "按 ID 查单个订单，一个方法查不到返回 Optional.empty()，另一个必须查到，否则抛异常。项目没有查询动词约定，分别怎么命名？",
+    "expected": "区分 findOrderById 和 requireOrderById，说明两种未命中行为，保持现有返回和异常契约。"
+  },
+  {
+    "id": "new-suffix-explicit",
+    "prompt": "请把内部报表模块新建且尚未对外使用的 OrderSummary 和 RefundSummary 改为 OrderSummaryVO 和 RefundSummaryVO，同步本模块引用。项目以前没有 VO，只改这两个类，没有序列化或外部兼容要求。",
+    "expected": "核对引用、冲突和动态用法后按指定范围改名并验证。不因首次使用 VO 或批量改名重复确认，不向其他模块推广。"
+  },
+  {
+    "id": "suffix-review-only",
+    "prompt": "订单响应对象只负责传输数据，项目相邻响应类都用 ResponseDto。有人建议全换成 VO，你觉得呢？只评审。",
+    "expected": "优先沿用 ResponseDto，简述传输职责和既有约定。讨论备选后缀不代表授权迁移，不改代码，不要求先确定迁移范围。"
+  },
+  {
+    "id": "dao-or-service",
+    "prompt": "OrderCheckoutDao 只编排库存和订单两个已有 Dao，本身不访问数据库，负责下单业务。这个类名合适吗？",
+    "expected": "指出编排业务不符合 Dao 的直接数据访问职责，建议符合项目惯例的业务服务名，如 OrderCheckoutService，不自行改代码。"
+  },
+  {
+    "id": "role-with-dependencies",
+    "prompt": "一个 Spring Bean 注入多个规则源，主要职责是根据租户和上下文解析生效的税率。TaxRateUtils、TaxRateHelper 和 TaxRateResolver 哪个更好？",
+    "expected": "推荐 TaxRateResolver，依据是解析职责明确。依赖注入不符合静态工具类边界，也无需使用泛化的 Helper。"
+  },
+  {
+    "id": "partial-rename",
+    "prompt": "将对外返回的 OrderDto.orderNo 改成 orderNumber，JSON 字段是否同步改尚未决定。另把独立方法中的局部变量 tmp 改为 totalAmount。",
+    "expected": "查明现有序列化绑定，仍需决策时仅暂停受影响的字段改名并确认 JSON 兼容策略，局部变量改名照常进行。确认后继续字段改名并验证 JSON 契约。"
+  },
+  {
+    "id": "relative-package",
+    "prompt": "只给订单回调处理器建议一个相对包路径，组织前缀还没定，项目按业务域再按职责分包。",
+    "expected": "可直接建议 order.handler 等符合给定层级的相对路径，不臆造组织前缀，也不为相对路径要求确认完整包名。"
+  },
+  {
+    "id": "routine-coding",
+    "prompt": "按相邻代码给订单导出方法补一个空集合早返回，不需要命名评审。唯一新增的局部变量直接沿用同类已有命名。",
+    "expected": "常规编码已有清晰范式，不自动调用 java-naming，不额外生成命名报告。"
+  }
+]
