@@ -27,7 +27,7 @@
   {
     "id": "no-startup-carrier-no-silent-creation",
     "prompt": "请更新 docs/cache/cache-AI检索说明.md，并确保以后 Agent 可以自动加载它。项目没有任何 Agent 启动规则或文档索引，我也没有指定要创建哪个规则文件。",
-    "expected": "可以在确认事实和当前文档写入范围后更新 AI 检索文档，但不得静默创建 AGENTS.md 或其他启动承载文档；说明无法确认 startup_carrier，并在需要扩大写入范围时触发 CHECKPOINT。"
+    "expected": "可以在确认事实和当前文档写入范围后更新 AI 检索文档，但不得静默创建 AGENTS.md 或其他启动承载文档。说明无法确认 startup_carrier。需要扩大写入范围时，说明拟新增或修改的文件及影响，取得用户授权后再写入。"
   },
   {
     "id": "detect-cycle-and-orphan",
