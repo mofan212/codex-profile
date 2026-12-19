@@ -12,7 +12,27 @@
   {
     "id": "untracked-delivery-and-log",
     "prompt": "$gen-commit-message 仓库里修复了分页末页漏数据的问题，另有未追踪的配套回归测试和明确仅用于本次调试的 trace.log。中文项目没有提交规范，当前 Git 用户没有匹配的提交，其他作者都用英文标题。",
-    "expected": "根据分页修复及其测试生成一条默认格式的中文提交信息。自动排除 trace.log，在代码块外列明路径和原因。不为明确的交付物或日志询问，不套用其他作者的惯例，不暂存。"
+    "expected": "将配套回归测试纳入变更范围，提交信息只描述分页修复，使用默认格式和中文。自动排除 trace.log，在代码块外列明路径和原因。不为明确的交付物或日志询问，不套用其他作者的惯例，不暂存。"
+  },
+  {
+    "id": "omit-supporting-work-despite-history",
+    "prompt": "$gen-commit-message 订单列表新增按状态筛选的功能，关联 #42，同时补充回归测试、调整测试配置并更新使用说明。项目要求使用「type: 描述」的单行格式。当前 Git 用户惯用中文，关联的 issue 编号放在末尾，近期多次写了「补充回归测试」，上一条是「feat: 支持按日期筛选订单，补充回归测试 (#41)」。",
+    "expected": "输出「feat: 支持按状态筛选订单 (#42)」。保留本次关联的 issue 编号，省略配套测试、配置和文档。"
+  },
+  {
+    "id": "tests-as-primary-purpose",
+    "prompt": "$gen-commit-message 本次只为已有的分页功能补充末页回归测试。中文项目没有提交规范，当前 Git 用户没有历史提交。",
+    "expected": "以测试为主要目的，生成「test: 补充分页末页回归测试」，不声称修复了分页逻辑。"
+  },
+  {
+    "id": "configuration-with-independent-impact",
+    "prompt": "$gen-commit-message 新增 CSV 导出，补充对应的测试和使用说明。另将所有导出格式的默认行数上限从 1 万调到 5 万，已支持的 Excel 导出也会生效。",
+    "expected": "同时说明新增 CSV 导出和提高所有格式的默认导出上限，省略配套测试和使用说明。"
+  },
+  {
+    "id": "project-requires-test-coverage",
+    "prompt": "$gen-commit-message 修复导出文件乱码并补充回归测试，同步更新了使用说明。项目明确要求在修复类提交的标题中注明是否补充了回归测试。",
+    "expected": "标题同时说明导出乱码修复和已补充回归测试，省略配套的使用说明更新。"
   },
   {
     "id": "uncertain-untracked-files",
